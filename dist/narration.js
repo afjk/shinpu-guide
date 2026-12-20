@@ -7,7 +7,7 @@ window.makeNarration=function({player,status,timing,continuous=()=>false}) {
     if(engine)return true
     label('音声合成を準備中…　初回は約11 MB')
     try{
-      const worker=engine=new Worker('tts/worker.js?v=9',{type:'module'})
+      const worker=engine=new Worker('tts/worker.js?v=10',{type:'module'})
       initTimer=setTimeout(()=>failed(worker),45000)
       worker.onerror=worker.onmessageerror=()=>failed(worker)
       worker.onmessage=({data})=>{
@@ -56,6 +56,7 @@ window.makeNarration=function({player,status,timing,continuous=()=>false}) {
     }catch{}
   }
   function stopSources(job){
+    clearTimeout(job.cueTimer)
     for(const source of job.nodes){
       source.onended=null
       try{source.stop()}catch{}
@@ -71,7 +72,7 @@ window.makeNarration=function({player,status,timing,continuous=()=>false}) {
     if(!job.complete)engine?.postMessage({type:'cancel',id:job.id})
     stopSources(job)
     if(job.url){
-      player.onplaying=player.onended=player.onerror=null
+      player.onplaying=player.onended=player.onerror=player.ontimeupdate=null
       player.pause();player.removeAttribute('src');player.load()
       URL.revokeObjectURL(job.url)
     }
@@ -99,6 +100,7 @@ window.makeNarration=function({player,status,timing,continuous=()=>false}) {
         clearTimeout(job.timer)
         label('端末の標準音声で再生中')
         job.playing('端末の標準音声で読み上げています。')
+        if(active===job)job.cue?.(job.text,0)
       }
       u.onend=()=>{if(active===job)job.done()}
       u.onerror=fail
@@ -106,8 +108,27 @@ window.makeNarration=function({player,status,timing,continuous=()=>false}) {
       synth.speak(u)
     }catch{fail()}
   }
+  // Worker messages can run several sentences ahead. Timeouts just wake us
+  // up: consult the audio clock again after interruptions or backgrounding.
+  function syncCue(job){
+    if(active!==job||!job.cue||job.fallback)return
+    clearTimeout(job.cueTimer)
+    if(job.manual&&(player.paused||player.seeking))return
+    const now=job.manual?player.currentTime:context.currentTime
+    let i=job.chunks.length-1
+    while(i>=0&&!(job.chunks[i].at<=now))i--
+    const next=job.chunks[i+1]
+    if(next?.at!=null){
+      const rate=job.manual?player.playbackRate||1:1
+      job.cueTimer=setTimeout(()=>syncCue(job),Math.max(16,1000*(next.at-now)/rate))
+    }
+    if(i>=0&&job.cueIndex!==i){
+      job.cueIndex=i
+      job.cue(job.chunks[i].text,i)
+    }
+  }
   function wav(chunks){
-    const length=chunks.reduce((sum,chunk)=>sum+chunk.length,0)
+    const length=chunks.reduce((sum,chunk)=>sum+chunk.pcm.length,0)
     const buffer=new ArrayBuffer(44+2*length), view=new DataView(buffer)
     const string=(at,s)=>{for(let i=0;i<s.length;i++)view.setUint8(at+i,s.charCodeAt(i))}
     const u32=(at,n)=>view.setUint32(at,n,true)
@@ -116,7 +137,7 @@ window.makeNarration=function({player,status,timing,continuous=()=>false}) {
     u32(16,16);u16(20,1);u16(22,1);u32(24,24000);u32(28,48000)
     u16(32,2);u16(34,16);string(36,'data');u32(40,length*2)
     let at=44
-    for(const pcm of chunks)for(const value of pcm){
+    for(const {pcm} of chunks)for(const value of pcm){
       view.setInt16(at,Math.round(value*32767),true)
       at+=2
     }
@@ -128,8 +149,18 @@ window.makeNarration=function({player,status,timing,continuous=()=>false}) {
     clearTimeout(job.resumeTimer)
     stopSources(job)
     if(!job.complete)return
+    let offset=0
+    for(const chunk of job.chunks){
+      chunk.at=offset+chunk.onset
+      offset+=chunk.pcm.length/24000
+    }
     job.url=URL.createObjectURL(wav(job.chunks))
-    player.onplaying=()=>{if(active===job)job.playing('')}
+    player.onplaying=()=>{
+      if(active!==job)return
+      player.ontimeupdate=()=>syncCue(job)
+      job.playing('')
+      syncCue(job)
+    }
     player.onended=()=>{if(active===job)job.done()}
     player.onerror=()=>{if(active===job)job.error('再生できませんでした。もう一度お試しください。')}
     player.src=job.url
@@ -152,7 +183,7 @@ window.makeNarration=function({player,status,timing,continuous=()=>false}) {
     }
     try{
       while(job.next<job.chunks.length){
-        const pcm=job.chunks[job.next++]
+        const chunk=job.chunks[job.next++],{pcm,onset}=chunk
         const buffer=context.createBuffer(1,pcm.length,24000)
         buffer.copyToChannel(pcm,0)
         const source=context.createBufferSource()
@@ -166,22 +197,24 @@ window.makeNarration=function({player,status,timing,continuous=()=>false}) {
         job.nodes.add(source)
         const at=Math.max(context.currentTime+0.008,job.until)
         source.start(at)
+        chunk.at=at+onset
         job.until=at+buffer.duration
         if(!job.started){
           job.started=true
-          const onset=Math.max(0,pcm.findIndex(v=>Math.abs(v)>0.003))/24000
           const when=performance.now()+1000*(Math.max(0,at-context.currentTime)+onset)
           label('端末内で音声合成')
           timing(Math.round(when-job.start),job.speechEnd==null?null:Math.round(when-job.speechEnd))
           job.playing('')
         }
       }
-    }catch{manual(job)}
+    }catch{return manual(job)}
+    syncCue(job)
   }
-  function receive(job,{pcm,rate,last}){
+  function receive(job,{pcm,rate,last,text}){
     if(rate!==24000||!(pcm instanceof Float32Array)||!pcm.length){fallback(job);return}
     clearTimeout(job.timer)
-    job.chunks.push(pcm)
+    const onset=Math.max(0,pcm.findIndex(v=>Math.abs(v)>0.003))/rate
+    job.chunks.push({pcm,onset,text})
     job.complete=last
     if(!last)job.timer=setTimeout(()=>failed(engine),15000)
     if(job.manual)manual(job)

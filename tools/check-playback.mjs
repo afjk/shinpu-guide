@@ -33,13 +33,15 @@ const env=vm.createContext({navigator:{audioSession:{type:'auto'}},performance,W
 env.window=env
 vm.runInContext(js,env)
 const app=env.makeNarration({player,status,timing:(ms,total)=>events.push({ms,total})})
-const start=(text='本丸です。')=>{
-  app.play({text,voice:'mio',tone:'standard',speechEnd:performance.now()-1050,
+const start=(text='本丸です。',cue)=>{
+  app.play({text,cue,voice:'mio',tone:'standard',speechEnd:performance.now()-1050,
     done:()=>{events.push('done');app.stop()},playing:()=>events.push('playing'),
     controls:()=>events.push('manual'),error:()=>{events.push('error');app.stop()}})
   return posts.at(-1).id
 }
-const packet=(id,last)=>worker.emit({type:'audio',id,last,pcm:new Float32Array(24000).fill(.1),rate:24000})
+const packet=(id,last,text='本丸です。',silence=0)=>worker.emit({
+  type:'audio',id,last,text,pcm:new Float32Array(24000).fill(.1,silence),rate:24000
+})
 try{
   const first=start()
   worker.emit({type:'ready'})
@@ -92,5 +94,81 @@ try{
   worker.emit({type:'ready'})
   packet(retry,true)
   assert.equal(events.at(-1),'playing')
-  console.log('Streaming schedule, timing, stale audio, stop, blocked context, WAV player, retry OK')
+  app.stop()
+
+  // Drive only the playback clock, independently of synthesis and wall time.
+  const timers=new Map(), cues=[]
+  env.setTimeout=(fn,delay)=>{timers.set(fn,delay);return fn}
+  env.clearTimeout=fn=>timers.delete(fn)
+  function wake(){
+    assert.equal(timers.size,1)
+    const [fn]=timers.keys()
+    timers.delete(fn)
+    fn()
+  }
+  const cue=(text,index)=>cues.push([text,index])
+  const a='本丸です。',b='三日月堀です。'
+  const live=start(a+b,cue)
+  packet(live,false,a,2400)
+  packet(live,true,b,4800)
+  const [firstChunk,secondChunk]=sources.slice(-2)
+  context.currentTime=firstChunk.time+.05
+  wake()
+  assert.deepEqual(cues,[],'Do not move at synthesis or during leading silence')
+  context.currentTime=firstChunk.time+.11
+  wake()
+  assert.deepEqual(cues,[[a,0]])
+  wake() // OS interrupted playback; the audio clock has not advanced.
+  assert.deepEqual(cues,[[a,0]])
+  context.currentTime=secondChunk.time+.21
+  wake()
+  assert.deepEqual(cues,[[a,0],[b,1]])
+  assert.equal(timers.size,0)
+  const interrupted=start(a,cue)
+  packet(interrupted,true,a)
+  const [stale]=timers.keys()
+  app.stop()
+  assert.equal(timers.size,0)
+  context.currentTime+=2
+  stale()
+  assert.equal(cues.length,2)
+
+  context.state='suspended'
+  cues.length=0
+  const locked=start(a+b,cue)
+  packet(locked,false,a)
+  await new Promise(resolve=>setImmediate(resolve))
+  packet(locked,true,b,2400)
+  assert.equal(events.at(-1),'manual')
+  assert.deepEqual(cues,[])
+  player.currentTime=0
+  player.onplaying()
+  assert.deepEqual(cues,[[a,0]])
+  player.paused=true
+  wake()
+  assert.equal(timers.size,0)
+  player.paused=false
+  player.onplaying()
+  player.currentTime=1.12
+  player.ontimeupdate()
+  assert.deepEqual(cues,[[a,0],[b,1]])
+  player.currentTime=.1
+  player.ontimeupdate()
+  assert.deepEqual(cues.at(-1),[a,0])
+  player.onended()
+  assert.equal(player.ontimeupdate,null)
+  assert.equal(timers.size,0)
+
+  let utterance
+  env.SpeechSynthesisUtterance=class {}
+  env.speechSynthesis={getVoices:()=>[{localService:true,lang:'ja-JP'}],speak:u=>{utterance=u},cancel(){}}
+  cues.length=0
+  const local=start(a+b,cue)
+  worker.emit({type:'error',id:local})
+  assert.deepEqual(cues,[])
+  utterance.onstart()
+  assert.deepEqual(cues,[[a+b,0]])
+  utterance.onend()
+  assert.equal(timers.size,0)
+  console.log('Streaming schedule, timing, stop, retry and playback cues for Web Audio, WAV and local speech OK')
 }finally{app.stop()}

@@ -1,14 +1,14 @@
 // Run from the project root. Exercise the real map and height field, stubbing only browser APIs.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path')
 global.window=global
-for(const file of ['points','terrain'])require(path.resolve('dist',file+'.js'))
+for(const file of ['points','guide-views','terrain'])require(path.resolve('dist',file+'.js'))
 const W=393,H=360,els={},frames=new Map(),selected=[]
-let frame=0,view,grid
+let frame=0,view,grid,section,reduced=true
 function node(){
  const flags=new Set(),attrs={}
  return {children:[],style:{setProperty(k,v){this[k]=v}},hidden:false,append(b){this.children.push(b)},replaceChildren(...items){this.children=items},
   classList:{add:c=>flags.add(c),remove:c=>flags.delete(c),toggle:(c,v)=>v?flags.add(c):flags.delete(c),contains:c=>flags.has(c)},
-  setAttribute:(k,v)=>attrs[k]=String(v),getAttribute:k=>attrs[k],setPointerCapture(){},
+  setAttribute:(k,v)=>attrs[k]=String(v),getAttribute:k=>attrs[k],removeAttribute:k=>delete attrs[k],setPointerCapture(){},
   getBoundingClientRect:()=>({left:7,top:54})}
 }
 const get=id=>els[id]??=node()
@@ -17,7 +17,8 @@ Object.assign(global,{
  Image:class{async decode(){}},ResizeObserver:class{constructor(f){this.observe=f}},
  fetch:async file=>({ok:true,arrayBuffer:()=>Uint8Array.from(fs.readFileSync('dist/'+file)).buffer}),
  requestAnimationFrame:f=>{frames.set(++frame,f);return frame},cancelAnimationFrame:id=>frames.delete(id),
- matchMedia:()=>({matches:true}),groundRenderer:()=> (t,v)=>{grid=t.grid;view={...v}}
+ matchMedia:()=>({matches:reduced}),groundRenderer:()=> (t,v)=>{grid=t.grid;view={...v}},
+ makeSectionProfile:(host,dismiss)=>({show(a,b,samples){section={a,b,samples,dismiss}},hide(){section=null}})
 })
 function flush(){while(frames.size){const [id,f]=frames.entries().next().value;frames.delete(id);f(performance.now())}}
 const controls={'#north':[11,10,48,48],'.layers':[186,11,198,42],'#tools':[346,121,37,207],'.caption span:first-child':[8,330,225,25]}
@@ -177,6 +178,54 @@ setImmediate(()=>{
  for(const bad of [{x:-1,north:10},{x:0,north:NaN},null]){
    map.setLocation(bad);flush();assert(marker.hidden)
  }
+ map.overview();flush()
+ const hasLine=()=>get('terrain-line').getAttribute('hidden')===undefined
+ const opening=index=>({index,opening:true,text:points[index].intro})
+ for(let i=0;i<points.length;i++){
+   map.present(opening(i),true,false,true);flush();checkProjection()
+   assert(!pins[i].hidden,'selected pin outside guided view '+(i+1))
+ }
+ map.present(opening(5),true,false,true);flush()
+ assert(hasLine()&&get('terrain-line').classList.contains('trace'))
+ const arc=get('terrain-ink').getAttribute('d')
+ assert(arc.startsWith('M')&&!arc.includes('NaN'))
+ map.zoom(1.1);flush()
+ assert.notEqual(arc,get('terrain-ink').getAttribute('d'))
+ const compare=(a,b,answer)=>{
+   map.present(answer,true,false,true);flush();checkProjection()
+   assert(hasLine()&&get('terrain-line').classList.contains('section'))
+   assert.deepEqual([section.a,section.b,section.samples.length],[a,b,121])
+   assert.equal(Math.round(section.samples[0]),points[a].elevation)
+   assert.equal(Math.round(section.samples.at(-1)),points[b].elevation)
+   assert(!pins[a].hidden&&!pins[b].hidden&&pos(a)[0]<pos(b)[0])
+ }
+ compare(4,5,{index:4,pair:[4,5],view:'side'})
+ compare(5,4,{index:5,source:points[5].detail})
+ compare(0,1,{index:0,pair:[0,1],section:true})
+ section.dismiss();flush();assert(!section&&!hasLine())
+ const gate={...opening(3),text:'ここが大手門。半円形の盛り上がりが見えますか？'}
+ function startGate(){
+   reduced=false
+   const cue=map.present(gate,true,true,true)
+   reduced=true;flush()
+   assert(!hasLine());assert.equal(typeof cue,'function')
+   return cue
+ }
+ const cue=startGate()
+ cue('ここが大手門。');flush();assert(!hasLine())
+ cue('半円形の盛り上がりが見えますか？');flush();assert(hasLine())
+ const interrupted=startGate()
+ pointer('down',[30,120]);pointer('move',[100,145]);pointer('up',[100,145])
+ const manual={...view}
+ interrupted('半円形');flush();assert(!hasLine());assert.deepEqual(view,manual)
+ const old=startGate()
+ map.present(opening(11),true,false,true);flush()
+ old('半円形');flush();assert(!hasLine()&&view.tilt<.5)
+ for(const sound of [false,true]){
+   assert.equal(map.present(gate,true,sound,true),undefined);flush();assert(hasLine())
+ }
+ map.present(gate,true,true,false);flush();assert(!hasLine())
+ console.log('Guided views, projection, live and reduced-motion cues, input override and elevation sections OK')
  console.log('Location marker, accuracy, rotating with 14 pins, trip framing, terrain picking and cancellation OK')
  console.log('393×360, 14 visible numbers and tap targets, 360° projection, drag, pinch, visibility, taps, close pairs, comparison and keyboard OK')
 })

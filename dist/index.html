@@ -6,6 +6,8 @@
 <link rel="stylesheet" href="style.css?v=15">
 <link rel="stylesheet" href="location-marker.css?v=17">
 <link rel="stylesheet" href="field.css?v=20">
+<link rel="stylesheet" href="guide-views.css?v=21">
+<link rel="stylesheet" href="profile.css?v=21">
 </head>
 <body>
 <header>
@@ -38,7 +40,9 @@
 <main>
 <section id="map" aria-label="新府城跡の3D地形モデル">
 <div id="scene">
-<canvas aria-label="ドラッグで回転、2本指で移動・拡大"></canvas><div id="pins"></div>
+<canvas aria-label="ドラッグで回転、2本指で移動・拡大"></canvas>
+<svg id="terrain-line" aria-hidden="true" hidden><path id="terrain-edge" pathLength="1"/><path id="terrain-ink" pathLength="1"/></svg>
+<div id="pins"></div>
 </div>
 <div id="nearby" role="group" aria-label="近くの地点から選ぶ" hidden></div>
 <div class="layers" role="group" aria-label="地形の表示設定">
@@ -86,6 +90,7 @@
 <div id="chat" hidden>
 <div class="topic"><button id="all"><i data-icon="grid"></i>一覧</button><div><small id="kana"></small><h2 id="title"></h2><small id="elevation"></small></div><button id="focus" aria-label="選択地点を表示" title="選択地点を表示"><i data-icon="target"></i></button></div>
 <div id="log" role="log"></div>
+<div id="profile" hidden></div>
 <div id="suggest"></div>
 </div>
 <div id="bottom">
@@ -150,6 +155,9 @@
 </dialog>
 <dialog id="info"><div class="head"><h2>使い方と資料</h2><button aria-label="閉じる" onclick="this.closest('dialog').close()"><i data-icon="close"></i></button></div>
 <h3>地形を動かす</h3><p>指1本で左右に回転、上下に傾けます。指2本で動かすと平行移動、間隔を変えると拡大・縮小できます。マウスでは右ドラッグで移動、ホイールで拡大できます。</p>
+<label id="guide-setting"><input id="guide-camera" type="checkbox" checked>解説に合わせて視点を動かす</label>
+<p>地図を指で動かすと、その案内中の自動移動が止まります。黄色い線は現在の三日月堀のくぼみや丸馬出の斜面をたどる目安です。</p>
+<p>「本丸と二の丸の高低差は？」と聞くと、白い破線に沿った現在の地形断面を表示します。ピン間を直線で測ったもので、縦横の縮尺は異なります。</p>
 <h3>現地ガイド</h3>
 <p>ピンは解説の対象を示しています。ピンまで歩く必要はありません。見学路から「ここで聞く」で近くの見どころを選べます。候補にない場所も地図の番号や一覧から聞けます。通行や見学については現地の掲示に従ってください。</p>
 <p id="walk-trial-help" hidden>シミュレーションでは位置情報を使いません。ピンから10 mで止まると近くでの自動案内を、30 mで止まると離れた位置から選んで聞く操作を試せます。「次へ」で見どころを切り替えます。青い点のある設定欄から「地図で位置を指定」を選ぶと地形上をタップして現在地を置けます。移動や停止位置はテスト用の仮の設定です。実際の見学経路や立ち入れる場所は示していません。</p>
@@ -237,5 +245,5 @@
 <label id="rewrite-setting" hidden><input type="checkbox" id="rewrite-auto">次の質問にも使う</label>
 <div id="rewrite-cleanup" hidden><button id="rewrite-off">モデルを停止</button><button id="rewrite-erase">保存データを削除</button></div>
 </dialog>
-<script src="points.js?v=18"></script><script src="dialogue.js?v=15"></script><script src="render.js"></script><script src="terrain.js?v=17"></script><script src="narration.js?v=13"></script><script src="microphone.js?v=17"></script><script src="semantic.js?v=18"></script><script src="qwen/phrases.js?v=18"></script><script src="rewrite.js?v=17"></script><script src="tour-stories.js?v=18"></script><script src="topic-questions.js?v=15"></script><script src="tour.js?v=18"></script><script src="conversation.js?v=18"></script><script src="geo.js?v=19"></script><script src="arrival.js?v=18"></script><script src="field.js?v=20"></script><script src="app.js?v=17"></script>
+<script src="points.js?v=18"></script><script src="dialogue.js?v=21"></script><script src="render.js"></script><script src="profile.js?v=21"></script><script src="guide-views.js?v=21"></script><script src="terrain.js?v=21"></script><script src="narration.js?v=21"></script><script src="microphone.js?v=17"></script><script src="semantic.js?v=18"></script><script src="qwen/phrases.js?v=18"></script><script src="rewrite.js?v=17"></script><script src="tour-stories.js?v=18"></script><script src="topic-questions.js?v=15"></script><script src="tour.js?v=18"></script><script src="conversation.js?v=21"></script><script src="geo.js?v=19"></script><script src="arrival.js?v=18"></script><script src="field.js?v=20"></script><script src="app.js?v=21"></script>
 </body></html>

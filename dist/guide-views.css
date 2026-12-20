@@ -1,0 +1,11 @@
+#terrain-line{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:hidden;stroke-linecap:round;stroke-linejoin:round}
+#terrain-line path{stroke-width:4.8;stroke:#3b261ccc}
+#terrain-line #terrain-ink{stroke:#ffd677;stroke-width:2.8}
+#terrain-line.section path{stroke-width:3.6;stroke:#174136d9}
+#terrain-line.section #terrain-ink{stroke:white;stroke-width:1.9;stroke-dasharray:.021 .014}
+@media(prefers-reduced-motion:no-preference){
+ #terrain-line.trace path{stroke-dasharray:1;animation:draw-trace 1.35s ease-out both}
+ @keyframes draw-trace{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+}
+#guide-setting{display:flex;align-items:center;gap:9px;min-height:44px;font-weight:600;font-size:15px}
+#guide-setting input{margin:0;flex:none;width:19px;height:19px;accent-color:var(--green)}

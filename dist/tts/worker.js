@@ -1,4 +1,5 @@
 import { initialize, splitText, render } from './core.js'
+import { finished, sentences } from './lib/js/frontend.js'
 
 let current=null
 const model=initialize()
@@ -17,12 +18,14 @@ self.onmessage=async ({data})=>{
     const speaker=await model
     if(current!==id)return
     const lines=splitText(text)
+    // Preserve the displayed names (e.g. 三日月堀) before reading substitutions.
+    const labels=sentences(finished(text))
     if(!lines.length)throw Error('Empty reply')
     for(let i=0;i<lines.length;i++){
       if(current!==id)return
       const pcm=render(speaker,lines[i],voice,tone,i===0)
       const last=i===lines.length-1
-      self.postMessage({type:'audio',id,pcm,rate:speaker.sampleRate,last},[pcm.buffer])
+      self.postMessage({type:'audio',id,pcm,rate:speaker.sampleRate,last,text:labels[i]},[pcm.buffer])
       // Yield between sentences. A new point or voice may have superseded this one.
       if(!last)await new Promise(resolve=>setTimeout(resolve,0))
     }

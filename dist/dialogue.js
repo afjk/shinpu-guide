@@ -296,7 +296,7 @@
       if (a==null||b==null||a<0||b<0||a===b) return say('どの地点と比べますか。例えば、本丸と二の丸の高低差をお伝えできます。');
       const delta=points[a].elevation-points[b].elevation;
       move(a);
-      return {...say('ピンの位置で比べると、'+label(a)+'は'+label(b)+(delta===0?'とほぼ同じ高さです。':'よりおよそ'+Math.abs(delta)+'メートル'+(delta>0?'高い':'低い')+'ところにあります。'),'compare'),pair:[a,b]};
+      return {...say('ピンの位置で比べると、'+label(a)+'は'+label(b)+(delta===0?'とほぼ同じ高さです。':'よりおよそ'+Math.abs(delta)+'メートル'+(delta>0?'高い':'低い')+'ところにあります。'),'compare'),pair:[a,b],section:true};
     }
     // Descriptions of a single feature take precedence over comparisons between pins.
     if (names.length===1 && names[0]===sanEast && /北.*南|南.*北/.test(q) && /幅|広さ/.test(q) && !back) {

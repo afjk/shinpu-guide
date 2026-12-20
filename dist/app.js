@@ -110,7 +110,7 @@ function silence(){
  note('')
 }
 function stopListening(){voiceInput.stop()}
-function speak(text,button,speechEnd){
+function speak(text,button,speechEnd,cue){
  const same=voice?.button===button
  voiceInput.pause();silence()
  if(same)return voiceInput.resume()
@@ -119,6 +119,7 @@ function speak(text,button,speechEnd){
  playback(button,'loading')
  narration.play({
    text,voice:narrator,tone,speechEnd,
+   cue:cue&&((sentence,index)=>{if(voice===item)cue(sentence,index)}),
    done:()=>{if(voice===item){silence();voiceInput.resume()}},
    playing:msg=>{if(voice===item){playback(button,'playing');note(msg)}},
    error:msg=>{if(voice===item){stopListening();silence();picker(false);note(msg)}},
@@ -147,6 +148,12 @@ const talk=makeConversation({guide,phrases:shinpuPhrases})
 $('start-stay').onclick=()=>ask(shinpuQuestions['0.duration'])
 $('start-moat').onclick=()=>ask(shinpuQuestions['6.intro'])
 const map=makeMap($('map'),selectPoint)
+const camera=$('guide-camera')
+try{camera.checked=localStorage.getItem('shinpu.camera')!=='off'}catch{}
+camera.onchange=()=>{
+ try{localStorage.setItem('shinpu.camera',camera.checked?'on':'off')}catch{}
+}
+let currentEntry=null
 $('labels').onclick=()=>{ map.togglePins();$('labels').setAttribute('aria-pressed',!$('pins').hidden) }
 $('north').onclick=map.north;$('reset').onclick=map.reset
 $('pan').onclick=()=>{let p=map.pan();$('pan').setAttribute('aria-pressed',p);$('hint').textContent=p?'移動モード　ドラッグで位置を調整':'ドラッグで回転　右ドラッグで移動　ホイールで拡大'}
@@ -178,9 +185,8 @@ function respond(answer,question,speechEnd){
  const p=points[index]
  $('title').textContent=p?.name||'新府城跡';$('kana').textContent=p?.kana||'しんぷじょうあと'
  if((pair||answer.targeted)&&$('pins').hidden)$('labels').click()
- if(pair){
-   map.focus(pair[0],pair[1],view)
- }else if(answer.targeted||!question||active!==index||wasClosed||view){if(view)map.focus(index,-1,view);else map.focus(index)}
+ const shouldFocus=!!(answer.targeted||!question||active!==index||wasClosed||view)
+ const cue=map.present(answer,shouldFocus,auto,camera.checked)
  active=index
  if(question)entry(question,true)
  const e=entry(text),line=document.createElement('div'),button=document.createElement('button')
@@ -188,7 +194,14 @@ function respond(answer,question,speechEnd){
  button.className='replay'
  const body=e.lastChild,heading=line.querySelector('strong')
  let spoken=text
- button.onclick=()=>speak(spoken,button);playback(button,false)
+ currentEntry=button
+ button.onclick=()=>{
+   // Replaying a past answer must not hijack the current conversation's map.
+   const replayCue=button===currentEntry&&voice?.button!==button&&!$('chat').hidden?
+     map.present({...answer,text:spoken},true,true,camera.checked):null
+   speak(spoken,button,undefined,replayCue)
+ }
+ playback(button,false)
  $('suggest').replaceChildren()
  for(let q of suggestions){let b=document.createElement('button');b.textContent=q;b.onclick=()=>ask(q);$('suggest').append(b)}
  $('suggest').scrollLeft=0
@@ -202,11 +215,11 @@ function respond(answer,question,speechEnd){
      body.textContent=result
      heading.textContent='AIの言い換え'
      scroll()
-     if(auto)speak(result,button,speechEnd);else voiceInput.resume()
+     if(auto)speak(result,button,speechEnd,cue);else voiceInput.resume()
    },
-   fallback:()=>{if(auto)speak(text,button,speechEnd);else voiceInput.resume()}
+   fallback:()=>{if(auto)speak(text,button,speechEnd,cue);else voiceInput.resume()}
  })
- if(!deferred){if(auto)speak(text,button,speechEnd);else voiceInput.resume()}
+ if(!deferred){if(auto)speak(text,button,speechEnd,cue);else voiceInput.resume()}
 }
 function selectPoint(i){if($('pins').hidden)$('labels').click();respond(talk.select(i))}
 function ask(text,speechEnd,kana){

@@ -65,7 +65,14 @@ const box=createContext({
     cancel(){rewriting=null},close(){},
     attach(item){if(!defer)return false;assert(!listening);rewriting=item;return true}
   }),
-  makeMap:()=>({focus(...args){focused=args},overview(){focused=[]},togglePins(){el('pins').hidden=!el('pins').hidden}})
+  makeMap:()=>({
+    present(answer,shouldFocus){
+      if(answer.pair)focused=[...answer.pair,answer.view]
+      else if(shouldFocus)focused=answer.view?[answer.index,-1,answer.view]:[answer.index]
+      return text=>cues.push(text)
+    },
+    focus(...args){focused=args},overview(){focused=[]},togglePins(){el('pins').hidden=!el('pins').hidden}
+  })
 })
 box.window=box
 for(const name of ['points','dialogue','qwen/phrases','tour-stories','topic-questions','tour','conversation','app']){
@@ -89,6 +96,7 @@ function finish(){
 }
 const replay=()=>el('log').lastElementChild.querySelector('.replay').click()
 
+const cues=[]
 el('input').value=''
 assert.equal(field.busy(),false)
 // The old one-shot path must never open the microphone on its own.
@@ -110,11 +118,15 @@ el('labels').click()
 assert(el('pins').hidden)
 callbacks.ask('十番を見せて。',123,'キュウバンヲミセテ')
 assert.deepEqual(focused,[8])
+const staleCue=utterance.cue
 assert(!el('pins').hidden)
 assert.equal(el('title').textContent,'西出構')
 assert.equal(el('log').children.at(-2).textContent,'十番を見せて。')
 finish()
 say('4番のガイドをお願いします')
+staleCue('前の案内',1)
+utterance.cue('大手門',0)
+assert.deepEqual(cues,['大手門'])
 assert.deepEqual(focused,[3])
 assert.match(utterance.text,/大手門/)
 finish()

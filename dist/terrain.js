@@ -17,6 +17,9 @@ window.makeMap=function(el,onSelect){
  const buttons=['photo','lines','fine'].map(id=>document.getElementById(id))
  const status=document.getElementById('map-status')
  const retry=document.getElementById('retry')
+ const line=document.getElementById('terrain-line')
+ const strokes=['terrain-edge','terrain-ink'].map(id=>document.getElementById(id))
+ let path=[],profile,revisionView=0,pendingFrame=false
  function project(x,y,z){
    x-=view.x;z-=view.z
    let d=sin(view.yaw)*x+cos(view.yaw)*z
@@ -41,6 +44,49 @@ window.makeMap=function(el,onSelect){
      : grid[a+w+1]*(u+v-1)+grid[a+w]*(1-u)+grid[a+1]*(1-v)
    return {x,y,z:-north}
  }
+ // Use the same elevation samples for the profile and the projected trace.
+ // Re-sample when switching between 1 m and 0.5 m terrain.
+ function clearLine(){
+   path=[]
+   line.setAttribute('hidden','')
+   profile?.hide()
+ }
+ function makeLine(){
+   clearLine()
+   if(!terrain||!guidedView)return
+   const {trace,section}=guidedView
+   if(!trace&&!section)return
+   if(section){
+     const [x,n]=anchors[selected],[u,v]=anchors[other]
+     path=Array.from({length:121},(_,i)=>ground({x:x+(u-x)*i/120,north:n+(v-n)*i/120}))
+     profile??=makeSectionProfile(document.getElementById('profile'),()=>{
+       guidedView=null
+       clearLine()
+     })
+     profile.show(selected,other,path.map(p=>p.y+396.5),guidedView.comparePins)
+   }else path=trace.map(([x,north])=>ground({x,north}))
+   line.classList.toggle('trace',!!trace)
+   line.classList.toggle('section',!!section)
+ }
+ function drawLine(){
+   if(!path.length)return
+   const d=path.map(({x,y,z},i)=>{
+     const [u,v]=project(x,y,z)
+     return (i?'L':'M')+u.toFixed(1)+' '+v.toFixed(1)
+   }).join('')
+   for(const stroke of strokes)stroke.setAttribute('d',d)
+   line.removeAttribute('hidden')
+ }
+ function takeControl(){
+   revisionView++
+   pendingFrame=false
+   cancelAnimationFrame(anim)
+ }
+ function clearStudy(){
+   takeControl()
+   guidedView=null
+   clearLine()
+ }
  function setLocation(position){
    fix=inBounds(position)?{...position}:null
    if(!fix){marker.hidden=true;pendingTrip=null}
@@ -63,6 +109,7 @@ window.makeMap=function(el,onSelect){
  }
  function frameTrip(from,to){
    if(!inBounds(from)||!inBounds(to))return
+   clearStudy()
    if(!terrain||!W||!H){pendingTrip=[{...from},{...to}];return}
    const a=ground(from),b=ground(to)
    const x=(a.x+b.x)/2,h=(a.y+b.y)/2,z=(a.z+b.z)/2
@@ -127,7 +174,8 @@ window.makeMap=function(el,onSelect){
      buttons[2].setAttribute('aria-label',fine?'標準の1m格子に切り替え':'高精細な0.5m格子に切り替え');buttons[2].textContent=fine?'0.5 m':'1 m'
      document.getElementById('elevation').textContent=selected<0?'':'標高 約'+points[selected].elevation+' m'
      layer.style.visibility='visible'
-     if(firstLoad&&selected>=0)focus(selected,other,guidedView)
+     if(firstLoad&&selected>=0)framePoint(selected,other,guidedView)
+     else makeLine()
      status.textContent=''
      update()
    }catch(e){
@@ -144,6 +192,7 @@ window.makeMap=function(el,onSelect){
    S=min(W/1060,H/930)*view.zoom
    if(!W||!H||!terrain)return
    draw(terrain,view,W,H,S,fast)
+   drawLine()
    el.querySelector('#needle').style.transform='rotate('+view.yaw+'rad)'
    renderMarkers()
    if(pendingTrip){frameTrip(...pendingTrip);pendingTrip=null}
@@ -266,8 +315,39 @@ window.makeMap=function(el,onSelect){
    if(moving)settle=setTimeout(()=>update(false),125)
    if(!frame)frame=requestAnimationFrame(render)
  }
- new ResizeObserver(()=>{W=el.clientWidth;H=el.clientHeight;measureControls();const d=min(devicePixelRatio,2);canvas.width=W*d;canvas.height=H*d;update()}).observe(el)
+ new ResizeObserver(()=>{
+   W=el.clientWidth;H=el.clientHeight;measureControls()
+   const d=min(devicePixelRatio,2);canvas.width=W*d;canvas.height=H*d
+   if(pendingFrame&&W&&H)framePoint(selected,other,guidedView)
+   update()
+ }).observe(el)
  function focus(i,second=-1,angle){
+   clearStudy()
+   framePoint(i,second,angle)
+ }
+ // A new response supersedes all previous cues. Moving the map manually
+ // also invalidates cues, even while the speech engine is still warming up.
+ function present(answer,shouldFocus,speaking,enabled){
+   clearStudy()
+   const version=revisionView
+   const study=enabled&&guideView(answer)
+   const [a,b=-1]=study?.pair||answer.pair||[answer.index]
+   if(!study){
+     if(shouldFocus||answer.pair)framePoint(a,b,enabled?answer.view:undefined)
+     return
+   }
+   const follow=study.when?.test(answer.text)
+   const sync=speaking&&!matchMedia('(prefers-reduced-motion: reduce)').matches
+   framePoint(a,b,follow&&!sync?study.next:study.first)
+   if(!sync||!follow)return
+   let used=false
+   return sentence=>{
+     if(used||version!==revisionView||document.hidden||!study.when.test(sentence))return
+     used=true
+     framePoint(a,b,study.next)
+   }
+ }
+ function framePoint(i,second=-1,angle){
    pendingTrip=null
    guidedView=angle
    preview(-1);dismiss()
@@ -276,8 +356,11 @@ window.makeMap=function(el,onSelect){
      pins[other]?.btn.classList.remove('below')
    }
    selected=i;other=second
+   makeLine()
    document.getElementById('elevation').textContent=i<0||!terrain?'':'標高 約'+points[i].elevation+' m'
    if(i<0||!terrain){update();return}
+   pendingFrame=!W||!H
+   if(pendingFrame)return
    let {x,y,z}=pins[i]
    const pose={...view,x,h:y,z,zoom:[4,5,7,8].includes(i)?4.9:3.15}
    if(other>=0){
@@ -286,18 +369,34 @@ window.makeMap=function(el,onSelect){
      const zoom=clamp(620/max(1,distance),1,6)
      Object.assign(pose,{x:(x+b.x)/2,h:(y+b.y)/2,z:(z+b.z)/2,zoom,tilt:max(view.tilt,.8)})
    }
-   if(angle){
+   if(angle?.section){
+     // Match the left and right ends of the section. Even on a narrow
+     // screen leave the two endpoint pins outside the zoom controls.
+     const b=pins[other],dx=b.x-x,dn=z-b.z
+     const width=min(W*.68,max(W*.42,W-198))
+     const scale=min(width/max(hypot(dx,dn),1),H*.46/max(Math.abs(b.y-y),1))
+     pose.zoom=clamp(scale/min(W/1060,H/930),.62,14)
+     pose.yaw=Math.atan2(dn,dx)
+     pose.tilt=.54
+   }else if(angle?.span){
+     const [east,north]=angle.center||anchors[i]
+     const middle=ground({x:east,north})
+     const scale=min(W,H*1.28)/angle.span
+     Object.assign(pose,{x:east,z:-north,h:middle.y,yaw:angle.yaw,tilt:angle.tilt,
+       zoom:clamp(scale/min(W/1060,H/930),.62,14)})
+   }else if(angle){
      const yaw=angle==='side'?PI/2:0
-     pose.yaw=yaw+Math.round((view.yaw-yaw)/(2*PI))*2*PI
+     pose.yaw=yaw
      pose.tilt=angle==='side'?.38:1.42
    }
-   move(pose)
+   pose.yaw+=Math.round((view.yaw-pose.yaw)/(2*PI))*2*PI
+   move(pose,angle?min(1350,740+240*Math.abs(view.yaw-pose.yaw)):450)
  }
  load()
- function move(to){
+ function move(to,duration=450){
    cancelAnimationFrame(anim)
    const start=performance.now(),from={...view}
-   function tick(t){let k=matchMedia('(prefers-reduced-motion: reduce)').matches?1:smooth((t-start)/450)
+   function tick(t){let k=matchMedia('(prefers-reduced-motion: reduce)').matches?1:smooth((t-start)/duration)
     for(let key in from)view[key]=from[key]+(to[key]-from[key])*k
     update(k<1);if(k<1)anim=requestAnimationFrame(tick)}
    anim=requestAnimationFrame(tick)
@@ -326,6 +425,7 @@ window.makeMap=function(el,onSelect){
      .filter(p=>p.d<=r).sort((a,b)=>a.d-b.d)
  }
  function pickLocation(callback){
+   if(callback)clearStudy()
    locationPick=callback
    scene.classList.toggle('picking-location',!!callback)
    preview(-1);dismiss()
@@ -383,7 +483,7 @@ window.makeMap=function(el,onSelect){
  scene.oncontextmenu=e=>e.preventDefault()
  scene.onpointerleave=()=>preview(-1)
  scene.onpointerdown=e=>{
-   cancelAnimationFrame(anim);preview(-1);dismiss()
+   takeControl();preview(-1);dismiss()
    scene.setPointerCapture(e.pointerId)
    tap=!pointers.size&&e.button===0&&!e.shiftKey?e:null
    pointers.set(e.pointerId,e)
@@ -418,14 +518,14 @@ window.makeMap=function(el,onSelect){
    }
    update(true)
  }
- const zoom=k=>{cancelAnimationFrame(anim);preview(-1);dismiss();view.zoom=clamp(view.zoom*k,.62,14);update(true)}
+ const zoom=k=>{takeControl();preview(-1);dismiss();view.zoom=clamp(view.zoom*k,.62,14);update(true)}
  scene.onwheel=e=>{e.preventDefault();zoom(exp(-e.deltaY*.0015))}
- function reset(){pendingTrip=null;pins[other]?.btn.classList.remove('below');other=-1;preview(-1);dismiss();move(init())}
- return {focus,preview,reset,zoom,setLocation,frameTrip,pickLocation,
+ function reset(){clearStudy();pendingTrip=null;pins[other]?.btn.classList.remove('below');other=-1;preview(-1);dismiss();move(init())}
+ return {focus,present,preview,reset,zoom,setLocation,frameTrip,pickLocation,
    centerLocation(){if(fix)frameTrip(fix,fix)},
    overview(){selected=-1;reset()},
    togglePins(){preview(-1);dismiss();layer.hidden=!layer.hidden},
-   north(){move({...view,yaw:Math.round(view.yaw/(2*PI))*2*PI})},
-   pan(){return pan=!pan}
+   north(){takeControl();move({...view,yaw:Math.round(view.yaw/(2*PI))*2*PI})},
+   pan(){takeControl();return pan=!pan}
  }
 }

@@ -38,7 +38,7 @@ if(!isMainThread){
   async function synth(...args){
     const t0=performance.now(), id=request(...args)
     const hash=createHash('sha256')
-    let first=0, duration=0, count=0
+    let first=0, duration=0, count=0, spoken=''
     while(true){
       const data=await next()
       const ms=performance.now()-t0
@@ -49,6 +49,8 @@ if(!isMainThread){
       }
       assert.equal(data.id,id)
       assert.equal(data.type,'audio')
+      assert(data.text,'Each audio packet includes the original sentence')
+      spoken+=data.text
       const {pcm,rate,last}=data
       assert.equal(rate,24000)
       assert(pcm instanceof Float32Array && pcm.length>rate*0.1)
@@ -61,7 +63,10 @@ if(!isMainThread){
       const db=10*Math.log10(energy/pcm.length)
       assert(peak<1 && db>-32 && db<-12,'invalid PCM, peak '+peak+', RMS '+db+' dBFS')
       hash.update(pcm)
-      if(last)return {first,duration,ms,count,digest:hash.digest('hex')}
+      if(last){
+        assert.equal(spoken,args[0],'The map must see original names, not kana substitutions')
+        return {first,duration,ms,count,digest:hash.digest('hex')}
+      }
     }
   }
   try{
