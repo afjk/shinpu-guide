@@ -30,7 +30,7 @@ if(!isMainThread){
     return data
   }
   let seq=0, cancelled=null
-  function request(text,voice='mio',tone='standard'){
+  function request(text,voice='yamato',tone='soft'){
     const id=++seq
     worker.postMessage({type:'speak',id,text,voice,tone})
     return id

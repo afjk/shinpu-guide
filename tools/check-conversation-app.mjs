@@ -90,6 +90,8 @@ const replay=()=>el('log').lastElementChild.querySelector('.replay').click()
 // The old one-shot path must never open the microphone on its own.
 callbacks.ask('誰が築いたの？',123)
 assert.equal(utterance.speechEnd,123)
+assert.equal(utterance.voice,'yamato')
+assert.equal(utterance.tone,'soft')
 finish()
 assert(!continuous&&!listening)
 el('all').click()

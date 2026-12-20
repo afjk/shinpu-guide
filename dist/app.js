@@ -36,11 +36,12 @@ const toneHints={
  soft:'少し低めで、穏やかな響きです。',
  clear:'抑揚をつけ、言葉の輪郭を際立たせます。'
 }
-let narrator='mio',tone='standard',lastAnswer=''
+let narrator='yamato',tone='soft',lastAnswer=''
 try{
- if(localStorage.getItem('shinpu.voice')==='yamato')narrator='yamato'
- const saved=localStorage.getItem('shinpu.tone')
- if(toneOptions.some(b=>b.dataset.tone===saved))tone=saved
+ const savedVoice=localStorage.getItem('shinpu.voice')
+ const savedTone=localStorage.getItem('shinpu.tone')
+ if(voiceOptions.some(b=>b.dataset.voice===savedVoice))narrator=savedVoice
+ if(toneOptions.some(b=>b.dataset.tone===savedTone))tone=savedTone
 }catch{}
 const example=()=>$('chat').hidden||!lastAnswer?voiceTest:lastAnswer
 function updateVoice(){
