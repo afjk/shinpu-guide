@@ -16,9 +16,28 @@
 #walk-trial[hidden]+.real h3{display:none}
 #walk-trial[hidden]+.real p{font-size:14px;margin-bottom:18px}
 #walk-trial[hidden]+.real #walk-live{background:var(--green);color:white;border:none}
-#walk-away{width:min(445px,92vw);padding:24px 52px 24px 20px}
-#walk-away-text{font-size:16px;line-height:1.7;margin:0;color:var(--ink);text-wrap:balance}
-#walk-away-close{position:absolute;right:7px;top:50%;transform:translateY(-50%);width:44px;height:44px}
+#walk-away{width:min(460px,94vw);max-width:96vw;max-height:94dvh;overscroll-behavior:contain;padding:16px 16px 18px}
+#walk-away .head{margin:0 -6px 12px 3px}
+#walk-away-text{font-size:clamp(14px,calc(6vw - 5px),16px);line-height:1.6;margin:0;font-weight:600;text-wrap:balance;word-break:keep-all;overflow-wrap:anywhere}
+#walk-away-close{flex:none;width:44px;height:44px}
+#walk-away-map{display:block;width:100%;height:clamp(210px,36dvh,300px);border:0;border-radius:12px;background:#edf4ef}
+#walk-access{display:flex;align-items:center;justify-content:center;gap:5px;margin:12px 0 14px;font-size:14px;color:var(--muted)}
+#walk-routes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#walk-routes a{display:flex;align-items:center;justify-content:center;gap:5px;min-height:46px;border-radius:24px;text-decoration:none;font-weight:600;font-size:clamp(13px,3.8vw,15px);margin:0}
+#walk-away :is(i,svg){width:19px;height:19px}
+#walk-castle{background:var(--green);color:white}
+#walk-parking{border:1px solid #a9c0b7}
+#walk-castle:hover{background:var(--ink)}
+#walk-parking:hover{background:#edf4ef}
+@media(max-width:315px){#walk-routes{grid-template-columns:1fr}}
+@media(max-height:450px) and (min-width:540px){
+ #walk-away[open]:has(#walk-away-map:not([hidden])){width:min(700px,96vw);display:grid;grid-template-columns:1fr minmax(270px,1fr);column-gap:16px;align-items:center;padding:12px}
+ #walk-away-text{font-size:15px}
+ #walk-away .head{gap:2px}
+ #walk-away-map{grid-column:1;grid-row:1/4;height:100%;min-height:202px}
+ #walk-away .head,#walk-access{margin-block:0}
+ #walk-routes{grid-template-columns:1fr}
+}
 #walk .field-row{border:0;display:flex;justify-content:space-between;align-items:center;margin:9px 0 0;padding:0;font-weight:600;font-size:14px;gap:8px}
 #walk select,#walk-accuracy{width:74%;height:42px;border:1px solid #c8d8d1;border-radius:10px;color:var(--ink);background:#fff}
 #walk select{font:inherit;font-size:16px;padding:0 7px;min-width:0}

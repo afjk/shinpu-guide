@@ -6,6 +6,20 @@ import {createContext,Script} from 'node:vm'
 
 const read=name=>readFileSync(new URL('../dist/'+name,import.meta.url),'utf8')
 const html=read('index.html')
+const frame=html.match(/<iframe [^>]*id="walk-away-map"[^>]*>/)?.[0]
+assert(frame&&!/\bsrc=/.test(frame),'No Google request before a confirmed off-site fix')
+assert.match(frame,/geolocation 'none'/)
+for(const [id,placeId] of [['castle','ChIJ3eCXcpMMHGAReIvxAmZS9NQ'],['parking','ChIJX-1S1ZIMHGARbGcDTRZkWMQ']]){
+  const tag=html.match(new RegExp('<a id="walk-'+id+'"[^>]+>'))[0]
+  const url=new URL(tag.match(/href="([^"]+)"/)[1].replaceAll('&amp;','&'))
+  assert.equal(url.origin+url.pathname,'https://www.google.com/maps/dir/')
+  assert.equal(url.searchParams.get('api'),'1')
+  assert(url.searchParams.get('destination').includes('韮崎市'))
+  assert.equal(url.searchParams.get('destination_place_id'),placeId)
+  assert.equal(url.searchParams.get('travelmode'),id==='parking'?'driving':null)
+  assert(!url.searchParams.has('origin'))
+  assert.match(tag,/rel="noopener noreferrer"/)
+}
 const scripts=['points','terrain','geo','arrival','field'].map(name=>
   new Script(read(name+'.js'),{filename:name+'.js'}))
 
@@ -15,12 +29,13 @@ class Element extends EventTarget{
   showModal(){this.open=true}
   close(){this.open=false;this.dispatchEvent(new Event('close'))}
   setAttribute(k,v){this[k]=String(v)}
+  removeAttribute(k){delete this[k]}
   getAttribute(k){return this[k]??null}
   toggleAttribute(k,on){if(on)this[k]='';else delete this[k]}
   click(){assert(!this.disabled);this.onclick()}
 }
 
-function visit(search=''){
+function visit(search='',onLine=true){
   let clock=1700000000000,seq=0
   const timers=new Map()
   function advance(ms){
@@ -84,7 +99,7 @@ function visit(search=''){
   }
   const env=createContext({
     document,addEventListener:events.addEventListener.bind(events),
-    navigator:{get geolocation(){ui.reads++;return gps}},
+    navigator:{onLine,get geolocation(){ui.reads++;return gps}},
     icon:()=>'',URLSearchParams,location:{search},
     Date:{now:()=>clock},performance:{now:()=>clock},
     setInterval(fn,delay){
@@ -103,6 +118,7 @@ function visit(search=''){
   const trial=new URLSearchParams(search).get('gps')==='sim'
   assert.equal(el('walk').open,trial)
   assert(!el('walk-away').open)
+  assert(!el('walk-away-map').src)
   assert(el('walk-bar').hidden)
   assert(el('walk-choices').hidden)
   assert.equal(timers.size,0)
@@ -145,6 +161,7 @@ for(const query of ['', '?pin=6&offset=30', '?gps=1', '?gps=simulate', '?mode=si
   assert.equal(v.el('walk-offset').value,'10')
   v.click('start')
   assert(!v.el('walk-bar').hidden)
+  assert(!v.el('walk-away-map').src)
   assert(v.primes)
   v.advance(500)
   const first={...v.dot}
@@ -413,6 +430,7 @@ for(let pin=1;pin<=14;pin++){
 
 // An off-site fix ends the watch, including watch ID 0, before the notice.
 // Neither a delayed fix nor a delayed error can affect the next watch.
+let fixedMap
 for(const farAway of [false,true]){
   const v=visit()
   const outside=v.position(-25,200)
@@ -432,6 +450,12 @@ for(const farAway of [false,true]){
   }
   assert(v.el('walk-away').open)
   assert.equal(v.el('walk-away-text').textContent,'現地ガイドは、新府城跡でご利用いただけます。')
+  const map=v.el('walk-away-map')
+  assert(!map.hidden)
+  assert.match(map.src,/^https:\/\/www\.google\.com\/maps\/embed\?pb=/)
+  assert(map.src.includes('0x601c0c937297e0dd:0xd4f4526602f18b78'))
+  fixedMap??=map.src
+  assert.equal(map.src,fixedMap,'Map must never depend on the visitor’s position')
   assert(v.el('walk-bar').hidden)
   assert(v.el('walk-choices').hidden)
   assert(!v.el('walk-open').hidden)
@@ -440,6 +464,7 @@ for(const farAway of [false,true]){
   assert.equal(v.dot,null)
   v.click('away-close')
   assert(!v.el('walk-away').open)
+  assert(!map.src)
   v.click('open')
   v.click('live')
   watch.ok(v.position(-25,200))
@@ -452,9 +477,21 @@ for(const farAway of [false,true]){
   v.watches[1].ok(v.fix(0))
   v.advance(5500)
   assert.deepEqual(v.visits,[0])
+  assert(!map.src)
   v.click('end')
   assert.equal(v.active.size,0)
   assert.equal(v.timers.size,0)
+}
+
+// Offline, keep the notice and access information without a broken frame.
+{
+  const v=visit('',false)
+  v.click('live')
+  v.watches[0].ok(v.position(-25,200))
+  assert(v.el('walk-away').open)
+  assert(v.el('walk-away-map').hidden)
+  assert(!v.el('walk-away-map').src)
+  assert.equal(v.active.size,0)
 }
 
 // A stale, malformed or uncertain fix is not proof that someone is away.
@@ -473,6 +510,7 @@ for(const farAway of [false,true]){
     watch.ok(reading)
     v.advance(500)
     assert(!v.el('walk-away').open)
+    assert(!v.el('walk-away-map').src)
     assert(!v.el('walk-bar').hidden)
     assert(v.el('walk-choices').hidden)
     assert.equal(v.active.size,1)
@@ -499,6 +537,7 @@ for(const farAway of [false,true]){
   v.click('live')
   v.watches[0].error({code:1})
   assert(!v.el('walk-away').open)
+  assert(!v.el('walk-away-map').src)
   assert.equal(v.active.size,0)
   assert.equal(v.timers.size,0)
   v.click('settings')
@@ -520,4 +559,4 @@ for(const farAway of [false,true]){
   assert.deepEqual(v.visits,[1])
   v.click('end')
 }
-console.log('GPS field guide OK: opt-in trial, 10/30 m stops, nearby choices, dwell, speech, off-site notice, live retry and cleanup')
+console.log('GPS field guide OK: opt-in trial, 10/30 m stops, nearby choices, dwell, speech, off-site map, directions, live retry and cleanup')

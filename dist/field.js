@@ -6,7 +6,11 @@ window.makeFieldGuide=function({map,busy,arrive,prime,stopAudio}){
   const params=new URLSearchParams(location.search)
   const simulation=params.get('gps')==='sim'
   const away=el('walk-away')
+  const accessMap=el('walk-away-map')
   el('walk-away-close').onclick=()=>away.close()
+  away.addEventListener('close',()=>{
+    if(!away.open)accessMap.removeAttribute('src')
+  })
   el('walk-trial').hidden=!simulation
   el('walk-trial-help').hidden=!simulation
   const select=el('walk-stop'), chain=el('walk-auto'), pause=el('walk-pause')
@@ -196,11 +200,13 @@ window.makeFieldGuide=function({map,busy,arrive,prime,stopAudio}){
     const r=detector.update(fix,now,occupied)
     const name=points[r.index]?.name
     const stale=r.state==='stale',outside=r.state==='outside'
-    // Show a single notice only for a fresh fix whose uncertainty circle
-    // misses the whole map. Release the watch and discard the visitor's fix.
+    // Load the fixed castle map only after discarding a confirmed off-site fix.
+    // The directions links also specify only destinations, never a GPS origin.
     if(outside&&fix.offSite){
       stop()
       away.showModal()
+      accessMap.hidden=navigator.onLine===false
+      if(!accessMap.hidden)accessMap.src='https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d10800!2d138.4252401!3d35.7351507!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x601c0c937297e0dd:0xd4f4526602f18b78!2z5paw5bqc5Z-O6Leh!5e0!3m2!1sja!2sjp!4v1586254199590!5m2!1sja!2sjp'
       return
     }
     show(stale||outside?null:fix)
