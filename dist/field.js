@@ -3,6 +3,12 @@
 window.makeFieldGuide=function({map,busy,arrive,prime,stopAudio}){
   const el=id=>document.getElementById(id)
   const modal=el('walk'), bar=el('walk-bar'), state=el('walk-state')
+  const params=new URLSearchParams(location.search)
+  const simulation=params.get('gps')==='sim'
+  const away=el('walk-away')
+  el('walk-away-close').onclick=()=>away.close()
+  el('walk-trial').hidden=!simulation
+  el('walk-trial-help').hidden=!simulation
   const select=el('walk-stop'), chain=el('walk-auto'), pause=el('walk-pause')
   const precision=[...document.querySelectorAll('[data-accuracy]')]
   const offsetSelect=el('walk-offset'),choices=el('walk-choices')
@@ -29,10 +35,12 @@ window.makeFieldGuide=function({map,busy,arrive,prime,stopAudio}){
   let placedOption=null
   const buttons=[]
   for(const [index,p] of points.entries()){
-    const option=document.createElement('option')
-    option.value=String(index)
-    option.textContent=(index+1)+'　'+p.name
-    select.append(option)
+    if(simulation){
+      const option=document.createElement('option')
+      option.value=String(index)
+      option.textContent=(index+1)+'　'+p.name
+      select.append(option)
+    }
     const button=document.createElement('button')
     button.textContent=(index+1)+' '+p.name
     button.hidden=true
@@ -82,7 +90,6 @@ window.makeFieldGuide=function({map,busy,arrive,prime,stopAudio}){
     draft=value
     for(const b of precision)b.setAttribute('aria-pressed',String(+b.dataset.accuracy===draft))
   }
-  for(const b of precision)b.onclick=()=>chooseAccuracy(+b.dataset.accuracy)
   function labelStart(){
     const same=mode==='sim'&&!picking&&target===+select.value&&(target<0||offset===+offsetSelect.value)
     offsetSelect.disabled=+select.value===-1
@@ -92,8 +99,7 @@ window.makeFieldGuide=function({map,busy,arrive,prime,stopAudio}){
     el('walk-choice-hint').hidden=!chain.disabled
     write(el('walk-start-text'),same?'設定を反映して続ける':mode==='sim'?'この設定で試す':'シミュレーション開始')
   }
-  offsetSelect.onchange=select.onchange=labelStart
-  function settings(){
+  function simulationSettings(){
     const placed=mode==='sim'&&!picking&&target<0&&!!fix
     if(placed&&!placedOption){
       placedOption=document.createElement('option')
@@ -107,8 +113,11 @@ window.makeFieldGuide=function({map,busy,arrive,prime,stopAudio}){
     chooseAccuracy(accuracy)
     chain.checked=autoWalk
     el('walk-restart').hidden=mode!=='sim'
-    write(el('walk-live'),mode==='live'?'現在地を再取得':'現在地を使って開始')
     labelStart()
+  }
+  function settings(){
+    if(simulation)simulationSettings()
+    write(el('walk-live'),mode==='live'?'現在地を再取得':'現在地を使って開始')
     quietSince=null
     detector.clear()
     modal.showModal()
@@ -158,6 +167,7 @@ window.makeFieldGuide=function({map,busy,arrive,prime,stopAudio}){
     const xy=ShinpuGeo.toLocal(longitude,latitude)
     // A fix outside the region must not be clamped to an edge pin.
     fix={x:xy?.[0]??-1,north:xy?.[1]??-1,accuracy:precision,time}
+    if(mode==='live')fix.offSite=ShinpuGeo.isOffSite(longitude,latitude,precision)
   }
   function simulated(point,now){
     const [lon,lat]=ShinpuGeo.toGPS(point.x,point.north)
@@ -186,6 +196,13 @@ window.makeFieldGuide=function({map,busy,arrive,prime,stopAudio}){
     const r=detector.update(fix,now,occupied)
     const name=points[r.index]?.name
     const stale=r.state==='stale',outside=r.state==='outside'
+    // Show a single notice only for a fresh fix whose uncertainty circle
+    // misses the whole map. Release the watch and discard the visitor's fix.
+    if(outside&&fix.offSite){
+      stop()
+      away.showModal()
+      return
+    }
     show(stale||outside?null:fix)
     const nearby=!leg&&['far','ambiguous','visited'].includes(r.state)?detector.nearby(fix,now):[]
     offer(r.state==='visited'?(autoWalk?[]:nearby.filter(i=>i!==r.index)):nearby)
@@ -195,7 +212,7 @@ window.makeFieldGuide=function({map,busy,arrive,prime,stopAudio}){
     }
     if(r.state!=='visited'||occupied||leg)quietSince=null
     if(stale)return message('位置情報の更新待ち',true)
-    if(outside)return message('新府城跡の地図の範囲外です',true)
+    if(outside)return message('現在地を確認中…')
     if(r.state==='poor')return message('精度不足で案内を保留中',true)
     if(leg&&(r.index!==target||r.state!=='dwell'))return message(points[target].name+'の周辺を再現中')
     if(r.state==='ambiguous')return message('聞きたい場所を選べます')
@@ -249,9 +266,7 @@ window.makeFieldGuide=function({map,busy,arrive,prime,stopAudio}){
       run()
     }else travel(index,restart)
   }
-  el('walk-start').onclick=()=>applySettings(false)
-  el('walk-restart').onclick=()=>applySettings(true)
-  el('walk-next').onclick=()=>{
+  function nextStop(){
     const current=target<0&&fix?order.reduce((i,j)=>distance(fix,at(i))<distance(fix,at(j))?i:j):target
     const next=order[(order.indexOf(current)+1)%order.length]
     travel(next)
@@ -267,7 +282,7 @@ window.makeFieldGuide=function({map,busy,arrive,prime,stopAudio}){
     configure()
     run()
   }
-  el('walk-pick').onclick=()=>{
+  function pickStop(){
     begin('sim')
     picking=true;autoWalk=false;accuracy=draft;centerOnFix=false
     target=-1;leg=fix=null
@@ -300,8 +315,10 @@ window.makeFieldGuide=function({map,busy,arrive,prime,stopAudio}){
     run()
     try{
       if(!navigator.geolocation)throw Error('Geolocation unavailable')
-      watch=navigator.geolocation.watchPosition(onFix,onError,
+      const id=navigator.geolocation.watchPosition(onFix,onError,
         {enableHighAccuracy:true,maximumAge:0,timeout:15000})
+      if(generation===version)watch=id
+      else navigator.geolocation.clearWatch(id)
     }catch{
       halt();paused=true;configure()
       message('この環境では位置情報を使えません',true)
@@ -326,8 +343,13 @@ window.makeFieldGuide=function({map,busy,arrive,prime,stopAudio}){
   el('walk-end').onclick=stop
   document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend()})
   window.addEventListener('pagehide',stop)
-  const params=new URLSearchParams(location.search)
-  if(params.get('gps')==='sim'){
+  if(simulation){
+    for(const b of precision)b.onclick=()=>chooseAccuracy(+b.dataset.accuracy)
+    offsetSelect.onchange=select.onchange=labelStart
+    el('walk-start').onclick=()=>applySettings(false)
+    el('walk-restart').onclick=()=>applySettings(true)
+    el('walk-next').onclick=nextStop
+    el('walk-pick').onclick=pickStop
     settings()
     const pin=Number(params.get('pin'))
     if(Number.isInteger(pin)&&pin>=1&&pin<=points.length)select.value=String(pin-1)

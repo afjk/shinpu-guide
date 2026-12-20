@@ -6,7 +6,7 @@ const window = {}
 for (const file of ['geo', 'terrain']) {
   runInNewContext(readFileSync(new URL('../dist/'+file+'.js',import.meta.url),'utf8'), {window})
 }
-const {toLocal,toGPS} = window.ShinpuGeo
+const {toLocal,toGPS,isOffSite} = window.ShinpuGeo
 
 // Independent GDAL references. Reproduce with
 // echo "-6790 -29350" | gdaltransform -s_srs EPSG:6676 -t_srs EPSG:4326
@@ -39,9 +39,28 @@ for (const bad of [null,undefined,NaN,Infinity,-Infinity,'0']) {
   assert.equal(toLocal(138.425,bad),null)
   assert.equal(toGPS(bad,300),null)
   assert.equal(toGPS(400,bad),null)
+  assert.equal(isOffSite(bad,35,10),false)
+  assert.equal(isOffSite(139,bad,10),false)
+  assert.equal(isOffSite(139,35,bad),false)
 }
 assert.equal(toLocal(35.735,138.425),null)
 assert.equal(toLocal(139.767,35.681),null)
 assert.equal(toLocal(-41.575,-35.735),null)
 assert.equal(toGPS(30000,400),null)
-console.log('GPS projection OK: GDAL references, pin round trips, off-map and invalid fixes')
+for (const [x,n] of [[400,300],[0,0],[800,600],[800,250]]) {
+  assert.equal(isOffSite(...toGPS(x,n),0),false)
+}
+for (const [x,n] of [[-10,300],[810,100],[20,-10],[0,610],[-6,608],[806,-8]]) {
+  const gps = toGPS(x,n)
+  assert.equal(isOffSite(...gps,9),true)
+  assert.equal(isOffSite(...gps,10),false) // tangent to the site
+  assert.equal(isOffSite(...gps,15),false)
+}
+assert.equal(isOffSite(139.767,35.681,5000),true)
+assert.equal(isOffSite(139.767,35.681,200000),false)
+assert.equal(isOffSite(-122.4,37.8,100000),true)
+assert.equal(isOffSite(-41.575,-35.735,5000),true)
+assert.equal(isOffSite(181,0,5),false)
+assert.equal(isOffSite(0,-91,5),false)
+assert.equal(isOffSite(139,35,-1),false)
+console.log('GPS projection OK: GDAL references, pin round trips, off-site circles and invalid fixes')

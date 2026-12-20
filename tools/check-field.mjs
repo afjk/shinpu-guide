@@ -35,8 +35,8 @@ function visit(search=''){
     clock=end
   }
   const ids=new Map()
-  for(const [tag,id] of html.matchAll(/<[^<>]*\bid="([^"]+)"[^<>]*>/g)){
-    ids.set(id,Object.assign(new Element(),{hidden:/\bhidden\b/.test(tag)}))
+  for(const [tag,id,content] of html.matchAll(/<[^<>]*\bid="([^"]+)"[^<>]*>([^<]*)/g)){
+    ids.set(id,Object.assign(new Element(),{hidden:/\bhidden\b/.test(tag),textContent:content.trim()}))
   }
   function el(id){assert(ids.has(id),'Missing #'+id);return ids.get(id)}
   const options=[...html.matchAll(/data-accuracy="(\d+)"/g)].map(([,accuracy])=>
@@ -47,7 +47,7 @@ function visit(search=''){
   })
   const events=new EventTarget()
   const ui={
-    reads:0,watches:[],active:new Set(),visits:[],busy:false,primes:0,
+    reads:0,watches:[],active:new Set(),visits:[],busy:false,primes:0,dot:null,
     advance,el,timers,
     click(key){el('walk-'+key).click()},
     select(key,value){
@@ -72,6 +72,7 @@ function visit(search=''){
       const id=ui.watches.length // 0 must be cleared, too.
       ui.watches.push({ok,error})
       ui.active.add(id)
+      if(ui.immediate)ok(ui.immediate)
       return id
     },
     clearWatch(id){ui.active.delete(id)}
@@ -99,8 +100,21 @@ function visit(search=''){
     map,busy:()=>ui.busy,prime(){ui.primes++},stopAudio(){},
     arrive(index){assert(!ui.busy,'Interrupted audio');ui.visits.push(index)}
   })
-  if(!search)ui.click('open')
+  const trial=new URLSearchParams(search).get('gps')==='sim'
+  assert.equal(el('walk').open,trial)
+  assert(!el('walk-away').open)
+  assert(el('walk-bar').hidden)
+  assert(el('walk-choices').hidden)
+  assert.equal(timers.size,0)
+  if(!trial)ui.click('open')
   assert(el('walk').open)
+  assert.equal(el('walk-trial').hidden,!trial)
+  assert.equal(el('walk-trial-help').hidden,!trial)
+  if(!trial){
+    for(const id of ['start','pick','restart','next']){
+      assert(el('walk-'+id).onclick==null,id+' should be inactive')
+    }
+  }
   assert.equal(ui.reads,0)
   return ui
 }
@@ -114,9 +128,20 @@ function nearby(v){
   return buttons
 }
 
+// Only the exact opt-in link enables the trial. Opening or dismissing the
+// settings dialog must never read geolocation on a normal visit.
+for(const query of ['', '?pin=6&offset=30', '?gps=1', '?gps=simulate', '?mode=sim']){
+  const v=visit(query)
+  v.click('dismiss')
+  v.advance(5000)
+  assert(!v.el('walk').open)
+  assert.equal(v.reads,0)
+  assert.equal(v.timers.size,0)
+}
+
 // A simulated approach really moves the dot and waits before triggering.
 {
-  const v=visit()
+  const v=visit('?gps=sim')
   assert.equal(v.el('walk-offset').value,'10')
   v.click('start')
   assert(!v.el('walk-bar').hidden)
@@ -196,7 +221,7 @@ for(let pin=1;pin<=14;pin++){
 // Changing the offset in the dialog disables chaining. A map tap midway
 // between pins 5 and 6 lets the listener choose, with no automatic narration.
 {
-  const v=visit()
+  const v=visit('?gps=sim')
   v.el('walk-auto').checked=true
   v.select('stop',5)
   v.select('offset',30)
@@ -220,7 +245,7 @@ for(let pin=1;pin<=14;pin++){
 
 // Low precision suspends guidance. A manual placement uses the same dwell rule.
 {
-  const v=visit()
+  const v=visit('?gps=sim')
   v.accuracy(30)
   v.click('start')
   v.advance(15000)
@@ -291,7 +316,7 @@ for(let pin=1;pin<=14;pin++){
   v.click('end')
 }
 {
-  const v=visit()
+  const v=visit('?gps=sim')
   v.click('start')
   v.guide.mark(0)
   v.advance(15000)
@@ -334,7 +359,7 @@ for(let pin=1;pin<=14;pin++){
 // A live watch must release the sensor when hidden. Late updates cannot start
 // a guide, even when the user has moved on to another session.
 {
-  const v=visit()
+  const v=visit('?gps=sim')
   v.click('live')
   assert.equal(v.active.size,1)
   const watch=v.watches[0]
@@ -371,10 +396,11 @@ for(let pin=1;pin<=14;pin++){
   assert.equal(v.dot,null)
 }
 {
-  const v=visit()
+  const v=visit('?gps=sim')
   v.click('live')
   const watch=v.watches[0]
   watch.error({code:1})
+  assert(!v.el('walk-away').open)
   assert.equal(v.active.size,0)
   v.click('settings')
   v.click('start')
@@ -384,4 +410,114 @@ for(let pin=1;pin<=14;pin++){
   assert.deepEqual(v.visits,[0])
   v.click('end')
 }
-console.log('GPS field guide OK: 10/30 m stops, nearby choices, permission-free travel, pause, dwell, accuracy, tap placement, speech, live watch and cancellation')
+
+// An off-site fix ends the watch, including watch ID 0, before the notice.
+// Neither a delayed fix nor a delayed error can affect the next watch.
+for(const farAway of [false,true]){
+  const v=visit()
+  const outside=v.position(-25,200)
+  if(farAway){
+    // A cached reading may arrive before the caller obtains the watch ID.
+    outside.coords={longitude:139.767,latitude:35.681,accuracy:100}
+    v.immediate=outside
+  }
+  v.click('live')
+  v.immediate=null
+  const watch=v.watches[0]
+  if(!farAway){
+    assert(!v.el('walk-bar').hidden)
+    watch.ok(v.position(604,69))
+    nearby(v)
+    watch.ok(outside)
+  }
+  assert(v.el('walk-away').open)
+  assert.equal(v.el('walk-away-text').textContent,'現地ガイドは、新府城跡でご利用いただけます。')
+  assert(v.el('walk-bar').hidden)
+  assert(v.el('walk-choices').hidden)
+  assert(!v.el('walk-open').hidden)
+  assert.equal(v.active.size,0)
+  assert.equal(v.timers.size,0)
+  assert.equal(v.dot,null)
+  v.click('away-close')
+  assert(!v.el('walk-away').open)
+  v.click('open')
+  v.click('live')
+  watch.ok(v.position(-25,200))
+  watch.ok(v.fix(5))
+  watch.error({code:1})
+  v.advance(6000)
+  assert(!v.el('walk-away').open)
+  assert.deepEqual(v.visits,[])
+  assert.deepEqual([...v.active],[1])
+  v.watches[1].ok(v.fix(0))
+  v.advance(5500)
+  assert.deepEqual(v.visits,[0])
+  v.click('end')
+  assert.equal(v.active.size,0)
+  assert.equal(v.timers.size,0)
+}
+
+// A stale, malformed or uncertain fix is not proof that someone is away.
+// Keep listening so a fresh on-site fix can start a guide.
+{
+  const v=visit()
+  v.click('live')
+  const watch=v.watches[0]
+  const invalid=v.position(-25,200)
+  invalid.coords.longitude=NaN
+  const readings=[
+    v.position(-25,200,5,20000), invalid, v.position(-5,200,10),
+    v.position(-6,608,10), v.position(-25,200,-1)
+  ]
+  for(const reading of readings){
+    watch.ok(reading)
+    v.advance(500)
+    assert(!v.el('walk-away').open)
+    assert(!v.el('walk-bar').hidden)
+    assert(v.el('walk-choices').hidden)
+    assert.equal(v.active.size,1)
+  }
+  for(const code of [2,3]){
+    watch.error({code})
+    assert(!v.el('walk-away').open)
+    assert.equal(v.active.size,1)
+  }
+  watch.ok(v.fix(0))
+  v.busy=true
+  v.advance(5500)
+  assert.deepEqual(v.visits,[])
+  v.busy=false
+  v.advance(500)
+  assert.deepEqual(v.visits,[0])
+  v.click('end')
+}
+
+// Denied permission leaves settings available for a live retry on the
+// ordinary site. Hidden tabs require an explicit resume and a fresh fix.
+{
+  const v=visit()
+  v.click('live')
+  v.watches[0].error({code:1})
+  assert(!v.el('walk-away').open)
+  assert.equal(v.active.size,0)
+  assert.equal(v.timers.size,0)
+  v.click('settings')
+  assert(v.el('walk').open)
+  assert(v.el('walk-trial').hidden)
+  v.click('live')
+  v.watches[1].ok(v.fix(0))
+  v.advance(4500)
+  v.hide(true)
+  v.hide(false)
+  assert.equal(v.active.size,0)
+  v.click('pause')
+  v.watches[1].ok(v.position(-25,200))
+  v.advance(6000)
+  assert(!v.el('walk-away').open)
+  assert.deepEqual(v.visits,[])
+  v.watches[2].ok(v.fix(1))
+  v.advance(5500)
+  assert.deepEqual(v.visits,[1])
+  v.click('end')
+}
+console.log('GPS field guide OK: opt-in trial, 10/30 m stops, nearby choices, dwell, speech, off-site notice, live retry and cleanup')

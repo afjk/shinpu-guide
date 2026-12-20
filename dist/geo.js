@@ -37,5 +37,25 @@ window.ShinpuGeo = (() => {
     return [lon0+u/1000, lat0+v/1000]
   }
 
-  return {toLocal, toGPS}
+  // True only when the reported accuracy circle misses the entire terrain.
+  function isOffSite(longitude, latitude, accuracy) {
+    if (!Number.isFinite(longitude) || Math.abs(longitude)>180 ||
+        !Number.isFinite(latitude) || Math.abs(latitude)>90 ||
+        !Number.isFinite(accuracy) || accuracy<0) return false
+    const point = toLocal(longitude,latitude)
+    if (point) {
+      const [x,n] = point
+      const dx = Math.max(0,-x,x-800), dn = Math.max(0,-n,n-600)
+      return Math.hypot(dx,dn) > accuracy + 0.001
+    }
+    // Far away, compare a conservative great-circle distance to a circle
+    // covering the site (500 m half-diagonal plus a metre for grid scale).
+    const rad = Math.PI/180
+    const h = Math.sin((latitude-lat0)*rad/2)**2 +
+      Math.cos(latitude*rad)*Math.cos(lat0*rad)*Math.sin((longitude-lon0)*rad/2)**2
+    const distance = 2*6330000*Math.asin(Math.min(1,Math.sqrt(h)))
+    return distance > accuracy + 501
+  }
+
+  return {toLocal, toGPS, isOffSite}
 })()
