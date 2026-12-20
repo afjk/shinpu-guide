@@ -1,6 +1,6 @@
 // Only versioned static assets go over the network. Questions stay in this worker.
 import { assets } from './assets.js'
-import { index } from './index.js'
+import { index } from './index.js?v=18'
 import { digest, dimensions, fingerprint, loadEmbedder, nearest, queryText } from './core.js'
 
 async function setup({docs,names}){

@@ -83,7 +83,7 @@ window.makeConversation=function({guide,phrases}){
     if(key==='4.detail')return /名前|呼|四角|しかく/.test(q)?'「桝形」といいます。土の壁で囲った形が、ますに似ているんです。':'門の中にあった、四角い空間のことです。土の壁でぐるっと囲んでいました。'
     if(key==='5.detail'){
       if(/八[ヶケが]岳/.test(q))return '八ヶ岳は、富士山とは反対側に見えますよ。'
-      if(/富士|山が|山は/.test(q))return '晴れていれば、ここから富士山が見えますよ。'
+      if(/富士|山が|山は/.test(q))return '晴れた日には、丸馬出から富士山が見えることがあります。'
     }
     if(key==='6.intro'&&/水|みず|空堀/.test(q))return 'ここは水を張らない「空堀」です。地面を深く掘って、敵が通りにくいようにしたんです。'
     if(key==='6.detail'&&same)return 'およそ10メートルです。丸馬出の上と、堀の底を比べた高さですよ。'
@@ -132,11 +132,11 @@ window.makeConversation=function({guide,phrases}){
        '真上から見ると、西はほぼ長方形。東は北へ行くほど広がって、台形になっています。','compare'],
     4:['ここが大手門。新府城の正面の入口です。','門の手前に、半円形の盛り上がりが見えますか？','5.intro',
        'それが「丸馬出」です。正面をふさぐことで、攻めてくる人を左右の道に分けていたんです。'],
-    5:['南の入口を守るために土を盛ったのが、丸馬出です。','そのすぐ外側に、同じように曲がった溝が見えますか？','6.intro',
+    5:['南の入口を守るために土を盛ったのが、丸馬出です。','地図で見ると、その外側に、同じように曲がった溝が見えますか？','6.intro',
        'その溝が三日月堀です。丸馬出の形に沿っているので、こんなにきれいな弧を描くんですね。'],
     6:['この弓なりのくぼみが三日月堀です。','堀と、その内側の盛り上がりを横から見比べてみますか？','5.intro',
        '盛り上がった方が丸馬出です。そこから三日月堀を見下ろすと、高低差はおよそ10メートルもあります。','side'],
-    7:['北西の細長い区画が搦手の郭です。','このすぐそばにある、城の裏口を見てみますか？','10.intro',
+    7:['北西の細長い区画が搦手の郭です。','すぐそばにあった城の裏口を、地図で見てみますか？','10.intro',
        'ここが乾門です。片側は七里岩の崖、もう片側は水堀。間の細い道が入口へ続いていました。','invite'],
     8:['北の堀に突き出しているのが東出構です。','西側にも、似た張り出しが見えますか？','9.intro',
        'そちらが西出構です。幅は西がおよそ10メートル、東はおよそ20メートル。東の方が倍ほど広いんです。'],
@@ -282,11 +282,11 @@ window.makeConversation=function({guide,phrases}){
       if(/今も|まだ残|今見られ/.test(q))return reply('その石が今も現地で見られるかは分かりません。見つかったのは、本丸の北の入口です。')
     }
     if(pin===4&&/手前.*(丸い|まるい|半円)/.test(q))return card('5.intro',q,leads[4][3])
-    if(pin===4&&/どうやって入|どこから入/.test(q))return card('5.why',q,'丸馬出の左右に回り込む道です。正面から大手門へはまっすぐ進めないんです。')
+    if(pin===4&&/どうやって入|どこから入/.test(q))return card('5.why',q,'当時は丸馬出が正面をふさぎ、攻め手は左右に回り込む造りでした。')
     if(pin===5&&focus==='5.detail'&&/反対|逆側|もう一つの山/.test(q))return card('5.detail',q,'反対側にそびえているのは、八ヶ岳です。')
     if(pin===5&&/どこから見る|どう見れば|どこから見たら/.test(q))
       return Object.assign(card('5.look',q,'真上から、丸馬出の両端を見てください。攻める人が左右に分かれる様子を想像しやすいですよ。'),{pair:[4,3],view:'above'})
-    if(pin===6&&/何のため|なんで掘|なぜ掘|どうして掘/.test(q))return card('6.why',q,'大手門へまっすぐ進ませないためです。堀が丸く回り込んでいるので、左右どちらかに進むことになります。')
+    if(pin===6&&/何のため|なんで掘|なぜ掘|どうして掘/.test(q))return card('6.why',q,'攻め手を大手門へまっすぐ進ませないためです。弓なりの堀が、攻め手を左右に分けていたんです。')
     if(pin===8||pin===9){
       if(/水.*(止め|とめ|堰)|水門/.test(q))return card(pin+'.why',q,'そういう説があります。城を守るためという説もあって、まだどちらとも決まっていません。')
       if(focus===pin+'.why'&&/^(西|東|反対)(側|の方|のほう)?も(そう|同じ|なの|かな)*$/.test(q))
@@ -316,7 +316,7 @@ window.makeConversation=function({guide,phrases}){
     const key=nextFact[focus]||(pin&&['detail','why','look'].map(k=>pin+'.'+k).find(k=>!count(k)))
     if(key&&!count(key)){
       if(key==='5.why'&&focus==='4.why')return card(key,q,'門の前に張り出しているのが、丸馬出です。これがあると、攻め手は左右に分かれて進むことになります。')
-      if(key==='5.why'&&focus==='6.detail')return card(key,q,'堀の内側の丸馬出が、正面をふさいでいます。ここを通るには、左右に回り込まないといけません。')
+      if(key==='5.why'&&focus==='6.detail')return card(key,q,'堀の内側の丸馬出が、正面をふさいでいます。攻め手は左右に回り込まなければなりませんでした。')
       return offer(card(key,q))
     }
     if(!quiet&&gap>=2)return choices()
@@ -347,7 +347,7 @@ window.makeConversation=function({guide,phrases}){
     // details that the shorter variant might omit. Keep the view on that pin.
     const r=card(key,q,d.text)
     if(d.loc)r.targeted=true
-    if(key==='5.look')r.text='丸馬出の両端を見てください。正面をふさいでいるので、その左右が通り道です。'
+    if(key==='5.look')r.text='地図で丸馬出の両端を見てください。正面をふさぎ、その左右に通り道を設けた造りでした。'
     if(key==='6.detail'){r.pair=[5,4];r.view='side'}
     if(key==='0.duration')r.text='わずか70日ほどです。年の暮れに移ってきて、翌年の3月にはもう城を離れました。'
     if(key==='1.detail')r.text='本丸の北の入口で、門の柱を支えていた石が出てきました。'
@@ -368,12 +368,12 @@ window.makeConversation=function({guide,phrases}){
     return reply('少し角度を変えて、周りとの高さの違いも見てみてください。',['次のおすすめは？','別の話がいい'])
   }
   function suggest(story,base){
-    if(!story)return base||reply('この辺りはずいぶん見てきましたね。気になる場所があれば、番号で戻れますよ。',['別の話がいい','1番','4番'])
+    if(!story)return base||reply('いろいろな場所を見てきましたね。気になる話は番号でまた聞けますよ。',['別の話がいい','1番','4番'])
     visit.propose(story.pin)
     const prompt=visit.link(focus,story)
     const local=visit.questions(pin,focus).find(k=>docs.get(k).loc===pin)
     const detail=local?labels[local]:picks()[0]||'別の話がいい'
-    const buttons=[detail,'行ってみたい','ほかの候補','今はいい']
+    const buttons=[detail,'地図で見る','ほかの候補','今はいい']
     const lead={id:'tour'+story.pin,kind:'tour',story}
     // Keep the last fact in focus so an interruption like "その石は？" works.
     if(!base)base={index:pin-1,text:'',contextual:true}
@@ -405,8 +405,8 @@ window.makeConversation=function({guide,phrases}){
         return reply('では、ここをもう少し眺めていきましょう。',options.length?options:['別の話がいい'])
       }
       if(/^(どこ|何番|どれ|場所は|どのぴん)(なの|ですか|だっけ|かな)*$/.test(q))
-        return reply(s.pin+'番の'+points[s.pin-1].name+'です。そちらへ移りますか？',last.suggestions,offered)
-      if(onward||/^(はい|うん|ええ|じゃあ|ぜひ|いいね|いいよ|そうだね|行こう|いこう|行く|いく|行ってみたい|いってみたい|行きたい|移動して|見たい|みたい|見てみたい|そこ|それ|見せて|お願い|おねがい|興味ある|聞きたい|教えて|案内して|そうして|それにしよう|行ってみよう)(に|へ|で|行こう|行って|見たい|移動して|よ|ね|いいね|ぜひ|お願いします|お願い|します|です|ください|見てみたい|行ってみたい|聞きたい)*$/.test(q))return showStory(s)
+        return reply(s.pin+'番の'+points[s.pin-1].name+'です。地図で見てみますか？',last.suggestions,offered)
+      if(onward||/^(地図で見る|地図で見たい|地図で見せて|地図で見てみたい|はい|うん|ええ|じゃあ|ぜひ|いいね|いいよ|そうだね|行こう|いこう|行く|いく|行ってみたい|いってみたい|行きたい|移動して|見たい|みたい|見てみたい|そこ|それ|見せて|お願い|おねがい|興味ある|聞きたい|教えて|案内して|そうして|それにしよう|行ってみよう)(に|へ|で|行こう|行って|見たい|移動して|よ|ね|いいね|ぜひ|お願いします|お願い|します|です|ください|見てみたい|行ってみたい|聞きたい)*$/.test(q))return showStory(s)
     }
     if(recommendation){
       guide.clearChoices()
@@ -461,7 +461,28 @@ window.makeConversation=function({guide,phrases}){
     return r
   }
 
+  // Check the original request before a pin number or a map invitation can
+  // consume it. A model feature gives no information about visitor access.
+  function fieldQuestion(q){
+    const onMap=/ぴん|まーかー|ぽいんと|番号|地点|現地|番|そこまで|案内|がいど|解説/.test(q)
+    const needsVisit=/(?:行く|いく|近づく|移動する|着く|入る)(?:必要|ひつよう)|(?:行か|いか|近づか|着か|入ら)な(?:いと|くても|きゃ|ければ)|行くべき|離れていても|遠くからでも/.test(q)
+    if(onMap&&needsVisit)
+      return 'ピンまで行く必要はありません。今いる場所から、地図の番号を選ぶか、声で番号を伝えると案内を聞けます。'
+
+    const permission=/(?:入って|はいって|立ち入って|通って|歩いて|行って|いって|登って|上って|降りて|下りて|近づいて|越えて|進んで|見学して)も?(?:いい|良い|よい|大丈夫|平気|安全|だめ|駄目|いけない)/.test(q)
+    const restricted=/立ち?入(?:り|れ|っ|る|ら|禁止)|たちいり|通行止|通行禁止|進入禁止|入場制限|入場禁止|見学禁止|私有地/.test(q)
+    const access=/(?:入れ|はいれ|通れ|歩け|行け|いけ|登れ|降りられ|見学でき|通行でき|入場でき|(?:入る|行く|通る)ことが?でき)(?:る|ます|ない|ません)|(?:どうやって|どこから)(?:行く|行きます|行けば|入る|入れば|入ります)|(?:現地の|までの|への)(?:道順|行き方|るーと)/.test(q)
+    const historical=/当時|戦国|昔|かつて|攻め|攻撃|敵|兵士|(?:勝頼|家康)[はが]|武田軍|織田軍|水を入れ|水が入/.test(q)&&!/現地|今|現在|見学|観光/.test(q)
+    if((permission||restricted||access)&&!historical)
+      return '今、立ち入れるかは確認できません。現地の案内表示に従ってください。ピンまで行かずに、番号で説明を聞けます。'
+  }
   function decide(text,kana){
+    const original=normalize(text)
+    const info=fieldQuestion(original)
+    if(info){
+      guide.clearChoices()
+      return {reply:reply(info,picks().slice(0,2))}
+    }
     const request=guide.pinRequest(text,kana)
     if(request){
       if(request.error)return {reply:{index:pin-1,text:request.error,suggestions:['1番','4番','6番']}}
@@ -473,7 +494,7 @@ window.makeConversation=function({guide,phrases}){
       }
       text=request.query
     }
-    const q=normalize(text)
+    const q=request?normalize(text):original
     if(!request&&last&&/^(もう一度|もう1度|もう一回|もう1回|聞き直|繰り返|くりかえ|りぴーと)/.test(q))return {reply:{...last,replay:true}}
     if(/^(説明だけ|解説だけ|質問しないで|質問はいい|聞き返さないで|問いかけはやめて)/.test(q)){
       quiet=true

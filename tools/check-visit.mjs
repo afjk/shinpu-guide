@@ -119,5 +119,38 @@ check('Factual response to a new question while waiting for a guess',()=>{
   assert.match(ask('じゃあ何年くらい住んだ？').text,/70日/)
   assert.match(ask('どうしてそんなに短いの？').text,/織田/)
 })
+check('Listening from the path does not require visiting a marker',()=>{
+  const {ask}=visit(6)
+  for(const q of ['ピンまで行く必要がある？','5番の場所に行かないとだめ？','現地にいかなくても案内が聞ける？']){
+    const r=ask(q)
+    assert.match(r.text,/ピンまで行く必要はありません.*番号/)
+    assert.equal(r.index,5)
+    assert(!r.targeted&&!r.source)
+  }
+  assert.match(ask('6番はどのくらい深い？').text,/10メートル/)
+})
+check('Visitor access questions precede search, map navigation and invitations',()=>{
+  const {ask}=visit(4)
+  const proposal=ask('次のおすすめは？')
+  assert(proposal.suggestions.includes('地図で見る'))
+  assert(!proposal.suggestions.includes('行ってみたい'))
+  for(const q of ['ここは入れる？','立入禁止？','立ち入り禁止ですか？','ピンのある場所には入れない','今、勝頼をまつる神社に入れますか？','三日月堀の中を歩いていい？','5番から6番まで通れる？','どうやって入るの？','ここを見学できますか？']){
+    const r=ask(q)
+    assert.match(r.text,/確認できません.*現地の案内表示.*番号/,q)
+    assert.equal(r.index,3)
+    assert(!r.targeted&&!r.source&&!r.prompt)
+  }
+  assert.equal(ask('6番に行きたい').index,5)
+})
+check('Historical gate use and map suggestions are still available',()=>{
+  const {ask}=visit(4)
+  assert.match(ask('当時はどうやって入るの？').text,/丸馬出/)
+  assert.match(visit(4).ask('敵はどこから入るの？').text,/左右/)
+  assert.match(ask('何年に勝頼が城に入ったの？').text,/1581年/)
+  const suggestion=ask('次のおすすめは？')
+  const where=ask('何番？')
+  assert.match(where.text,/地図で見てみますか/)
+  assert.notEqual(ask('地図で見る').index,suggestion.index)
+})
 assert.deepEqual(errors,[])
 console.log('14 pins, '+buttons+' initial choices, pointing, direct questions, references, replay, emotion and reset OK')

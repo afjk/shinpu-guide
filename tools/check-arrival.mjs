@@ -76,4 +76,61 @@ assert.equal(update(at(6,22250),22250).state,'arrive')
 assert.equal(update(at(6,22500,3,-1,9),22500).state,'visited')
 assert.equal(update(at(5,22750),22750).index,4)
 assert.equal(update(at(5,27750),27750).state,'arrive')
-console.log('Arrival OK: 14 pins, dwell, freshness, accuracy, close pairs, busy, manual visits and reset')
+// Synthetic grid only. The visual pin, listening zone and manual-only pin
+// may all be in different places. Candidate IDs are zero-based and stable.
+const pins=[[80,90],[200,200],[250,200],[500,400]]
+const fix=(x,north=200,time=0,accuracy=4)=>({x,north,time,accuracy})
+const walk=makeArrival(pins,{1:{x:230,north:200,radius:8},2:null})
+assert.equal(walk.update(fix(80,90),0).state,'far')
+assert.deepEqual(walk.nearby(fix(80,90),0),[0])
+assert.deepEqual(walk.nearby(fix(200),0),[0,1,2])
+assert.deepEqual(walk.nearby(fix(250),0),[0,1,2])
+assert.equal(walk.update(fix(200),0).state,'far')
+assert.equal(walk.update(fix(221.9),0).state,'far')
+assert.deepEqual(walk.update(fix(222),0),{state:'dwell',index:0,distance:8,seconds:5})
+assert.deepEqual(walk.nearby(null,4000),[]) // Read-only lookup cannot clear dwell.
+assert.equal(walk.update(fix(230),5000).state,'arrive')
+assert.deepEqual(walk.nearby(fix(230),5000),[0,1,2])
+assert.equal(walk.update(fix(230),5000).state,'visited')
+assert.deepEqual(walk.update(fix(250),5000),{state:'dwell',index:2,distance:0,seconds:5})
+assert.equal(walk.update(fix(250),10000).state,'arrive')
+assert.deepEqual(walk.nearby(fix(250),10000),[0,1,2])
+assert.deepEqual(walk.nearby(fix(170),0),[0,1]) // 60 m from centre, not the pin.
+assert.deepEqual(walk.nearby(fix(169.99),0),[1])
+assert.deepEqual(walk.nearby(fix(20,90),0),[0]) // 60 m from pin, not the centre.
+assert.deepEqual(walk.nearby(fix(19.99,90),0),[])
+assert.deepEqual(walk.nearby(fix(200,200,0,15),12000),[0,1,2])
+for(const [position,now] of [[fix(200),12001],[fix(200),-1],[fix(200),NaN],
+    [fix(200,200,0,15.1),0],[fix(200,200,0,-1),0],[fix(NaN),0]]){
+  assert.deepEqual(walk.nearby(position,now),[])
+}
+
+const origin=makeArrival([[0,0]],{1:{x:800,north:600,radius:3}})
+assert.deepEqual(origin.nearby(fix(-1,0),0),[])
+assert.deepEqual(origin.nearby(fix(0,0),0),[0])
+assert.deepEqual(origin.nearby(fix(800,600),0),[0])
+assert.equal(origin.update(fix(800,600),0).state,'dwell')
+for(const area of [null,undefined,{},false,{x:-1,north:0,radius:50},{x:800,north:601,radius:5},
+    {x:NaN,north:0,radius:2},...[0,-1,NaN,Infinity,'8'].map(radius=>({x:230,north:200,radius}))]){
+  const manual=makeArrival([[80,90]],{1:area})
+  assert.deepEqual(manual.update(fix(80,90),0),{state:'far',index:-1,distance:null,seconds:0})
+  assert.deepEqual(manual.nearby(fix(80,90),0),[0])
+  assert.deepEqual(manual.nearby(fix(230),0),[])
+}
+
+// A nearer but ineligible centre cannot start or mask the in-range guide.
+const pair=[[500,500],[600,200]]
+const left={x:200,north:200,radius:5},right={x:220,north:200,radius:15}
+const different=makeArrival(pair,{1:left,2:right})
+assert.equal(different.update(fix(205),0).index,0)
+assert.equal(different.update(fix(206),1000).index,1)
+assert.equal(different.update(fix(206),5000).state,'dwell')
+assert.equal(different.update(fix(206),6000).state,'arrive')
+const overlap=makeArrival(pair,{1:{...left,radius:15},2:right})
+assert.equal(overlap.update(fix(210),0).state,'ambiguous')
+assert.equal(overlap.update(fix(207),5000).state,'ambiguous')
+assert.equal(overlap.update(fix(207,200,5000,1),5000).index,0)
+const duplicate=makeArrival(pair,{1:left,2:left})
+assert.equal(duplicate.update(fix(200),0).state,'ambiguous')
+assert.deepEqual(duplicate.nearby(fix(200),0),[0,1])
+console.log('Arrival OK: 14 pins, dwell, freshness, accuracy, close pairs, busy, manual visits, reset, custom zones and nearby pins')

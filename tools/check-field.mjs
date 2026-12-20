@@ -50,10 +50,20 @@ function visit(search=''){
     reads:0,watches:[],active:new Set(),visits:[],busy:false,primes:0,
     advance,el,timers,
     click(key){el('walk-'+key).click()},
+    select(key,value){
+      const control=el('walk-'+key)
+      control.value=String(value)
+      control.onchange()
+    },
     accuracy(n){options.find(b=>Number(b.dataset.accuracy)===n).click()},
     hide(hidden){document.hidden=hidden;document.dispatchEvent(new Event('visibilitychange'))},
-    fix(index,accuracy=5,age=0){
-      const [longitude,latitude]=env.ShinpuGeo.toGPS(...env.anchors[index])
+    distance(index){
+      const [x,north]=env.anchors[index]
+      return Math.hypot(ui.dot.x-x,ui.dot.north-north)
+    },
+    fix(index,accuracy,age){return ui.position(...env.anchors[index],accuracy,age)},
+    position(x,north,accuracy=5,age=0){
+      const [longitude,latitude]=env.ShinpuGeo.toGPS(x,north)
       return {coords:{longitude,latitude,accuracy},timestamp:clock-age}
     }
   }
@@ -95,9 +105,19 @@ function visit(search=''){
   return ui
 }
 
+// The buttons retain pin order even when only a subset is visible.
+function nearby(v){
+  assert(!v.el('walk-choices').hidden)
+  const buttons=v.el('walk-options').children
+  assert.equal(buttons.length,14)
+  assert.deepEqual(buttons.flatMap((b,i)=>b.hidden?[]:[i+1]),[5,6])
+  return buttons
+}
+
 // A simulated approach really moves the dot and waits before triggering.
 {
   const v=visit()
+  assert.equal(v.el('walk-offset').value,'10')
   v.click('start')
   assert(!v.el('walk-bar').hidden)
   assert(v.primes)
@@ -111,6 +131,7 @@ function visit(search=''){
   v.click('pause')
   v.advance(10000)
   assert.deepEqual(v.visits,[0])
+  assert.equal(v.distance(0),10)
   v.advance(15000)
   assert.deepEqual(v.visits,[0])
   v.click('next')
@@ -120,9 +141,80 @@ function visit(search=''){
   v.busy=false
   v.advance(10000)
   assert.deepEqual(v.visits,[0,1])
+  assert.equal(v.distance(1),10)
   v.click('end')
   assert.equal(v.dot,null)
   assert.equal(v.timers.size,0)
+  assert.equal(v.reads,0)
+}
+
+// A shared 30 m preview stops east of pin 6 without triggering a guide.
+// Choosing a nearby explanation leaves the simulated position unchanged.
+{
+  const v=visit('?gps=sim&pin=6&offset=30')
+  assert.equal(v.el('walk-stop').value,'5')
+  assert.equal(v.el('walk-offset').value,'30')
+  assert(v.el('walk-auto').disabled)
+  v.click('start')
+  v.advance(15000)
+  assert.deepEqual(v.visits,[])
+  assert.deepEqual([v.dot.x,v.dot.north],[604,69])
+  assert.match(html,/ここで聞く/)
+  const buttons=nearby(v).slice()
+  v.advance(1000)
+  nearby(v).forEach((button,i)=>assert.equal(button,buttons[i]))
+  buttons[4].click()
+  assert.deepEqual(v.visits,[4])
+  v.advance(10000)
+  assert.deepEqual([v.dot.x,v.dot.north],[604,69])
+  assert.deepEqual(v.visits,[4])
+  v.click('settings')
+  v.select('offset',10)
+  assert(!v.el('walk-auto').disabled)
+  v.click('start')
+  v.advance(10000)
+  assert.equal(v.distance(5),10)
+  assert.deepEqual(v.visits,[4,5])
+  v.click('end')
+  assert(v.el('walk-choices').hidden)
+  assert.equal(v.reads,0)
+}
+
+// No 30 m stop should land in a different feature's auto-guide area.
+for(let pin=1;pin<=14;pin++){
+  const v=visit('?gps=sim&offset=30&pin='+pin)
+  v.click('start')
+  v.advance(12000)
+  assert.equal(v.distance(pin-1),30)
+  assert.deepEqual(v.visits,[])
+  assert(!v.el('walk-choices').hidden)
+  assert(!v.el('walk-options').children[pin-1].hidden)
+  v.click('end')
+  assert.equal(v.reads,0)
+}
+
+// Changing the offset in the dialog disables chaining. A map tap midway
+// between pins 5 and 6 lets the listener choose, with no automatic narration.
+{
+  const v=visit()
+  v.el('walk-auto').checked=true
+  v.select('stop',5)
+  v.select('offset',30)
+  assert(v.el('walk-auto').disabled)
+  v.click('start')
+  v.advance(15000)
+  assert.deepEqual([v.dot.x,v.dot.north],[604,69])
+  assert.deepEqual(v.visits,[])
+  nearby(v)
+  v.click('settings')
+  v.click('pick')
+  v.pick({x:572,north:82})
+  v.advance(10000)
+  assert.deepEqual(v.visits,[])
+  nearby(v)[5].click()
+  assert.deepEqual(v.visits,[5])
+  assert.deepEqual([v.dot.x,v.dot.north],[572,82])
+  v.click('end')
   assert.equal(v.reads,0)
 }
 
@@ -133,6 +225,7 @@ function visit(search=''){
   v.click('start')
   v.advance(15000)
   assert.equal(v.dot.accuracy,30)
+  assert(v.el('walk-choices').hidden)
   assert.deepEqual(v.visits,[])
   v.click('settings')
   v.accuracy(5)
@@ -159,6 +252,7 @@ function visit(search=''){
   assert.equal(v.dot.x,574)
   assert.equal(v.dot.north,69)
   assert.match(v.el('walk-state').textContent,/精度不足/)
+  assert(v.el('walk-choices').hidden)
   v.click('settings')
   v.accuracy(5)
   v.click('restart')
@@ -180,12 +274,18 @@ function visit(search=''){
   v.el('walk-auto').checked=true
   v.click('start')
   v.advance(10000)
+  const first=[v.dot.x,v.dot.north]
   v.busy=true
   v.advance(20000)
   assert.deepEqual(v.visits,[0])
-  assert.equal(v.dot.x,410)
+  assert.deepEqual([v.dot.x,v.dot.north],first)
+  assert.equal(v.distance(0),10)
   v.busy=false
-  v.advance(250000)
+  for(let i=0;i<250;i++){
+    const before=v.visits.length
+    v.advance(1000)
+    if(v.visits.length>before)assert.equal(v.distance(v.visits.at(-1)),10)
+  }
   assert.deepEqual([...v.visits].sort((a,b)=>a-b),Array.from({length:14},(_,i)=>i))
   assert.equal(v.reads,0)
   v.click('end')
@@ -202,6 +302,35 @@ function visit(search=''){
   v.click('end')
 }
 
+// Live fixes expose the same choices, never directions. Hide the old choices
+// as soon as accuracy degrades, a fix expires, or the watch is suspended.
+{
+  const v=visit()
+  v.click('live')
+  const watch=v.watches[0]
+  watch.ok(v.position(604,69))
+  assert.doesNotMatch(v.el('walk-state').textContent,/まで\s*約?\s*\d+\s*m|到着/)
+  nearby(v)
+  watch.ok(v.position(604,69,30))
+  assert(v.el('walk-choices').hidden)
+  watch.ok(v.position(604,69))
+  nearby(v)
+  v.advance(13000)
+  assert(v.el('walk-choices').hidden)
+  watch.ok(v.position(572,82))
+  v.advance(5500)
+  assert.deepEqual(v.visits,[])
+  nearby(v)[4].click()
+  assert.deepEqual(v.visits,[4])
+  assert.deepEqual([v.dot.x,v.dot.north],[572,82])
+  watch.ok(v.position(604,69))
+  nearby(v)
+  v.click('pause')
+  assert(v.el('walk-choices').hidden)
+  v.click('end')
+  assert(v.el('walk-choices').hidden)
+}
+
 // A live watch must release the sensor when hidden. Late updates cannot start
 // a guide, even when the user has moved on to another session.
 {
@@ -213,7 +342,9 @@ function visit(search=''){
   v.advance(6500)
   assert.deepEqual(v.visits,[])
   watch.ok(v.fix(0))
-  v.advance(5500)
+  v.advance(5000)
+  assert.doesNotMatch(v.el('walk-state').textContent,/到着/)
+  v.advance(500)
   assert.deepEqual(v.visits,[0])
   v.hide(true)
   assert.equal(v.active.size,0)
@@ -253,4 +384,4 @@ function visit(search=''){
   assert.deepEqual(v.visits,[0])
   v.click('end')
 }
-console.log('GPS field guide OK: permission-free travel, pause, dwell, accuracy, tap placement, speech, live watch and cancellation')
+console.log('GPS field guide OK: 10/30 m stops, nearby choices, permission-free travel, pause, dwell, accuracy, tap placement, speech, live watch and cancellation')

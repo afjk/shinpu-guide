@@ -70,11 +70,11 @@ window.makeVisit=function(){
   // origin fact and the proposed destination are known.
   function link(key,to){
     const bridge={
-        '1.detail:10.detail':'乾門でも、門を支えた石が見つかっています。そちらも見てみますか？',
+        '1.detail:10.detail':'乾門でも、門を支えた石が見つかっています。そちらの話も聞いてみますか？',
         '10.detail:1.detail':'本丸でも、門の柱を支えた石が出ています。大きさを確かめてみますか？',
         '4.why:5.why':'門までまっすぐ進めない理由を、丸馬出の形から見てみますか？',
-        '1.why:2.why':'西の崖を登った先にある、二の丸を見てみますか？',
-        '0.duration:11.detail':'勝頼にゆかりのある藤武神社に寄ってみますか？',
+        '1.why:2.why':'西の崖と本丸の間にある二の丸を、地図で見てみますか？',
+        '0.duration:11.detail':'勝頼と藤武神社のつながりを聞いてみますか？',
         '0.end:11.detail':'焼けたあとの話が藤武神社に伝わっています。聞いてみますか？'
     }[key+':'+to.key]
     return bridge||to.invite

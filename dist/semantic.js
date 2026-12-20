@@ -32,7 +32,7 @@ window.makeSearch=function({docs,names,report,waiting}){
   function prepare(){
     if(worker||Date.now()<retryAt)return
     try{
-      const w=worker=new Worker('search/worker.js?v=11',{type:'module'})
+      const w=worker=new Worker('search/worker.js?v=18',{type:'module'})
       bootTimer=setTimeout(failure,120000)
       progress='意味検索を準備中（初回 約54 MB）'
       report(progress)

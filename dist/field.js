@@ -5,20 +5,54 @@ window.makeFieldGuide=function({map,busy,arrive,prime,stopAudio}){
   const modal=el('walk'), bar=el('walk-bar'), state=el('walk-state')
   const select=el('walk-stop'), chain=el('walk-auto'), pause=el('walk-pause')
   const precision=[...document.querySelectorAll('[data-accuracy]')]
-  const detector=makeArrival(anchors)
+  const offsetSelect=el('walk-offset'),choices=el('walk-choices')
+  // Numbered pins describe features. Only replace their default detection
+  // areas with observation points verified on site. null = manual only.
+  const viewingAreas={}
+  const detector=makeArrival(anchors,viewingAreas)
   // Virtual stops, not walking directions. Each leg takes four seconds.
   const order=[1,2,12,10,7,9,8,14,11,13,3,4,5,6].map(n=>n-1)
   const at=i=>({x:anchors[i][0],north:anchors[i][1]})
   const distance=(a,b)=>Math.hypot(a.x-b.x,a.north-b.north)
+  // A synthetic offset is never an assertion about access. Pick the side
+  // with more separation from other pins so "30 m" doesn't land on a neighbour.
+  function demoSide(i){
+    const {x,north}=at(i)
+    const clearance=sign=>Math.min(...anchors.map(([e,n],j)=>
+      j===i?Infinity:Math.hypot(x+30*sign-e,north-n)))
+    return clearance(1)>clearance(-1)?1:-1
+  }
   let mode='',paused=false,picking=false,timer=null,watch=null,generation=0
   let fix=null,shown=null,lastTime=0,leg=null,target=-1,accuracy=5,draft=5
+  let offset=10
   let autoWalk=false,quietSince=null,centerOnFix=false,problem=''
   let placedOption=null
+  const buttons=[]
   for(const [index,p] of points.entries()){
     const option=document.createElement('option')
     option.value=String(index)
     option.textContent=(index+1)+'　'+p.name
     select.append(option)
+    const button=document.createElement('button')
+    button.textContent=(index+1)+' '+p.name
+    button.hidden=true
+    button.onclick=()=>{
+      if(button.hidden||choices.hidden||!detector.nearby(fix,Date.now()).includes(index))return
+      detector.mark(index)
+      quietSince=null
+      arrive(index)
+    }
+    el('walk-options').append(button)
+    buttons.push(button)
+  }
+  function offer(list=[]){
+    const empty=list.length===0
+    if(empty&&choices.hidden)return
+    if(choices.hidden!==empty)choices.hidden=empty
+    for(const [index,button] of buttons.entries()){
+      const hidden=!list.includes(index)
+      if(button.hidden!==hidden)button.hidden=hidden
+    }
   }
   function write(node,text){
     if(node.textContent!==text)node.textContent=text
@@ -50,12 +84,15 @@ window.makeFieldGuide=function({map,busy,arrive,prime,stopAudio}){
   }
   for(const b of precision)b.onclick=()=>chooseAccuracy(+b.dataset.accuracy)
   function labelStart(){
-    const same=mode==='sim'&&!picking&&target===+select.value
-    chain.disabled=+select.value===-1
+    const same=mode==='sim'&&!picking&&target===+select.value&&(target<0||offset===+offsetSelect.value)
+    offsetSelect.disabled=+select.value===-1
+    chain.disabled=offsetSelect.disabled||+offsetSelect.value===30
     if(chain.disabled)chain.checked=false
-    write(el('walk-start-text'),same?'設定を反映して続ける':mode==='sim'?'選んだ場所へ移動':'シミュレーション開始')
+    el('walk-chain-label').hidden=chain.disabled
+    el('walk-choice-hint').hidden=!chain.disabled
+    write(el('walk-start-text'),same?'設定を反映して続ける':mode==='sim'?'この設定で試す':'シミュレーション開始')
   }
-  select.onchange=labelStart
+  offsetSelect.onchange=select.onchange=labelStart
   function settings(){
     const placed=mode==='sim'&&!picking&&target<0&&!!fix
     if(placed&&!placedOption){
@@ -66,6 +103,7 @@ window.makeFieldGuide=function({map,busy,arrive,prime,stopAudio}){
     }
     if(placedOption)placedOption.disabled=placedOption.hidden=!placed
     select.value=String(placed||target>=0?target:0)
+    offsetSelect.value=String(offset)
     chooseAccuracy(accuracy)
     chain.checked=autoWalk
     el('walk-restart').hidden=mode!=='sim'
@@ -86,6 +124,7 @@ window.makeFieldGuide=function({map,busy,arrive,prime,stopAudio}){
   }
   function halt(){
     unwatch()
+    offer()
     clearInterval(timer)
     timer=null
     map.pickLocation(null)
@@ -97,7 +136,7 @@ window.makeFieldGuide=function({map,busy,arrive,prime,stopAudio}){
     halt()
     detector.reset()
     mode='';leg=fix=null;target=-1;paused=picking=autoWalk=false
-    problem='';accuracy=5
+    problem='';accuracy=5;offset=10
     show(null)
     configure()
   }
@@ -148,6 +187,8 @@ window.makeFieldGuide=function({map,busy,arrive,prime,stopAudio}){
     const name=points[r.index]?.name
     const stale=r.state==='stale',outside=r.state==='outside'
     show(stale||outside?null:fix)
+    const nearby=!leg&&['far','ambiguous','visited'].includes(r.state)?detector.nearby(fix,now):[]
+    offer(r.state==='visited'?(autoWalk?[]:nearby.filter(i=>i!==r.index)):nearby)
     if(centerOnFix&&shown){
       map.centerLocation()
       centerOnFix=false
@@ -156,13 +197,16 @@ window.makeFieldGuide=function({map,busy,arrive,prime,stopAudio}){
     if(stale)return message('位置情報の更新待ち',true)
     if(outside)return message('新府城跡の地図の範囲外です',true)
     if(r.state==='poor')return message('精度不足で案内を保留中',true)
-    if(r.state==='ambiguous')return message('地点が近いため案内を保留中',true)
-    if(leg&&(r.index!==target||r.state!=='dwell'))return message(points[target].name+'まで '+Math.ceil(distance(fix,leg.to))+' m')
-    if(r.state==='far')return message(name+'まで 約'+Math.round(r.distance)+' m')
+    if(leg&&(r.index!==target||r.state!=='dwell'))return message(points[target].name+'の周辺を再現中')
+    if(r.state==='ambiguous')return message('聞きたい場所を選べます')
+    if(r.state==='far'){
+      if(mode==='sim'&&target>=0)return message(points[target].name+'から'+offset+' m（仮）')
+      return message(nearby.length?'近くの見どころを選べます':'地図の番号から聞けます')
+    }
     if(r.state==='dwell')return message(name+'　案内まで '+r.seconds+'秒')
     if(r.state==='busy')return message(name+'　会話・操作の終了待ち')
     if(r.state==='arrive'){
-      message(name+'に到着')
+      message(name+'の案内')
       arrive(r.index)
       return
     }
@@ -184,8 +228,9 @@ window.makeFieldGuide=function({map,busy,arrive,prime,stopAudio}){
   function travel(index,restart=false){
     begin('sim',restart)
     centerOnFix=false
-    const to=at(index)
-    const from=fix&&distance(fix,to)>20?{...fix}:{x:to.x-46,north:to.north}
+    const side=demoSide(index),to=at(index)
+    to.x+=side*offset
+    const from=fix&&distance(fix,to)>1?{...fix}:{x:to.x+side*46,north:to.north}
     target=index
     leg={from,to,elapsed:0}
     map.frameTrip(from,to)
@@ -193,9 +238,11 @@ window.makeFieldGuide=function({map,busy,arrive,prime,stopAudio}){
   }
   function applySettings(restart){
     const index=+select.value
-    autoWalk=chain.checked
+    const previousOffset=offset
+    offset=+offsetSelect.value===30?30:10
+    autoWalk=chain.checked&&index>=0&&offset===10
     accuracy=draft
-    if(mode==='sim'&&!picking&&target===index&&(!restart||index<0)){
+    if(mode==='sim'&&!picking&&target===index&&(index<0||(!restart&&offset===previousOffset))){
       begin('sim')
       if(restart)detector.reset()
       if(fix)simulated(fix,Date.now())
@@ -244,7 +291,7 @@ window.makeFieldGuide=function({map,busy,arrive,prime,stopAudio}){
     }
     function onError(error){
       if(generation!==version)return
-      fix=null;show(null);detector.clear()
+      fix=null;show(null);detector.clear();offer()
       problem=error.code===1?'位置情報の許可が必要です':
         error.code===2?'現在地を取得できません':'現在地を再取得中…'
       message(problem,true)
@@ -279,7 +326,14 @@ window.makeFieldGuide=function({map,busy,arrive,prime,stopAudio}){
   el('walk-end').onclick=stop
   document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend()})
   window.addEventListener('pagehide',stop)
-  if(new URLSearchParams(location.search).get('gps')==='sim')settings()
+  const params=new URLSearchParams(location.search)
+  if(params.get('gps')==='sim'){
+    settings()
+    const pin=Number(params.get('pin'))
+    if(Number.isInteger(pin)&&pin>=1&&pin<=points.length)select.value=String(pin-1)
+    if(params.get('offset')==='30')offsetSelect.value='30'
+    labelStart()
+  }
   return {
     stop,
     mark(index){if(mode)detector.mark(index)},
