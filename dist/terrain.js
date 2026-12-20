@@ -22,6 +22,64 @@ window.makeMap=function(el,onSelect){
    let d=sin(view.yaw)*x+cos(view.yaw)*z
    return [W/2+S*(cos(view.yaw)*x-sin(view.yaw)*z),H*.51+S*(sin(view.tilt)*d-cos(view.tilt)*(y-view.h))]
  }
+ // A GPS fix belongs to the terrain, independent of the visitor's selected pin.
+ const marker=document.createElement('div')
+ marker.id='location-marker'
+ marker.hidden=true
+ marker.setAttribute('aria-hidden','true')
+ scene.append(marker)
+ let fix=null,dot=null,pendingTrip=null,locationPick=null
+ const inBounds=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.north)&&
+   p.x>=0&&p.x<=800&&p.north>=0&&p.north<=600
+ function ground({x,north}){
+   // Interpolate on the same pair of triangles as the renderer, including
+   // the last vertex along the east and north borders.
+   const {grid,k}=terrain,w=800*k+1
+   const i=min(Math.floor(x*k),800*k-1),j=min(Math.floor(north*k),600*k-1)
+   const u=x*k-i,v=north*k-j,a=j*w+i
+   const y=u+v<=1 ? grid[a]*(1-u-v)+grid[a+1]*u+grid[a+w]*v
+     : grid[a+w+1]*(u+v-1)+grid[a+w]*(1-u)+grid[a+1]*(1-v)
+   return {x,y,z:-north}
+ }
+ function setLocation(position){
+   fix=inBounds(position)?{...position}:null
+   if(!fix){marker.hidden=true;pendingTrip=null}
+   // Moving on an otherwise stationary map does not require a new WebGL render.
+   if(!frame&&terrain&&W&&H)renderMarkers()
+ }
+ function placeLocation(){
+   dot=null
+   if(!fix)return
+   const p=ground(fix),[x,y]=project(p.x,p.y,p.z)
+   marker.hidden=x<0||x>W||y<0||y>H
+   if(marker.hidden)return
+   dot={x,y}
+   marker.style.transform='translate3d('+x+'px,'+y+'px,0)'
+   // Project the horizontal accuracy circle in the orthographic map.
+   const size=2*fix.accuracy*S
+   const diameter=Number.isFinite(size)&&size>0&&size<4*max(W,H)?size:0
+   marker.style.width=diameter+'px'
+   marker.style.height=diameter*sin(view.tilt)+'px'
+ }
+ function frameTrip(from,to){
+   if(!inBounds(from)||!inBounds(to))return
+   if(!terrain||!W||!H){pendingTrip=[{...from},{...to}];return}
+   const a=ground(from),b=ground(to)
+   const x=(a.x+b.x)/2,h=(a.y+b.y)/2,z=(a.z+b.z)/2
+   const {yaw,tilt}=view
+   // Allow for changes of elevation between the endpoints of a simulated leg.
+   let width=0,height=0
+   for(let i=0;i<=12;i++){
+     const p=ground({x:a.x+(b.x-a.x)*i/12,north:-a.z-(b.z-a.z)*i/12})
+     const depth=sin(yaw)*(p.x-x)+cos(yaw)*(p.z-z)
+     width=max(width,2*Math.abs(cos(yaw)*(p.x-x)-sin(yaw)*(p.z-z)))
+     height=max(height,2*Math.abs(sin(tilt)*depth-cos(tilt)*(p.y-h)))
+   }
+   const fit=min(max(W*.34,W-184)/max(1,width),max(H*.32,H-190)/max(1,height))
+   const zoom=clamp(fit/min(W/1060,H/930),.62,4.5)
+   dismiss();preview(-1)
+   move({...view,x,h,z,zoom})
+ }
  const pins=anchors.map(([x,north],i)=>{
    const btn=document.createElement('button')
    btn.className='pin'
@@ -30,7 +88,11 @@ window.makeMap=function(el,onSelect){
    btn.setAttribute('aria-label',number+' '+points[i].name)
    // Pointer releases use the visible numbers, even if touch targets overlap.
    // Keep native button activation for keyboards and assistive technology.
-   btn.onclick=e=>{if(e.detail===0)onSelect(i)}
+   btn.onclick=e=>{
+     if(e.detail!==0)return
+     if(locationPick)finishPick({x,north})
+     else onSelect(i)
+   }
    layer.append(btn)
    return {i,x,z:-north,y:0,btn,sx:0,sy:0,nx:0,ny:0,dx:0,dy:0}
  })
@@ -83,6 +145,11 @@ window.makeMap=function(el,onSelect){
    if(!W||!H||!terrain)return
    draw(terrain,view,W,H,S,fast)
    el.querySelector('#needle').style.transform='rotate('+view.yaw+'rad)'
+   renderMarkers()
+   if(pendingTrip){frameTrip(...pendingTrip);pendingTrip=null}
+ }
+ function renderMarkers(){
+   placeLocation()
    // Each marker's centre is the projected grid point. Never move a marker
    // to find room for text or hide a neighbour because a label overlaps it.
    for(const p of pins){
@@ -124,10 +191,10 @@ window.makeMap=function(el,onSelect){
    // Carry each badge's local offset with its anchor. Relax it towards zero,
    // separating touching badges along their shared axis, without changing slots.
    const visible=pins.filter(p=>!p.btn.hidden)
-   const gap=25
+   const gap=25,inertia=dot ? .8 : .7
    for(const p of visible){
-     p.nx=p.sx+p.dx*.7
-     p.ny=p.sy+p.dy*.7
+     p.nx=p.sx+p.dx*inertia
+     p.ny=p.sy+p.dy*inertia
      contain(p)
    }
    for(let pass=0;pass<32;pass++){
@@ -140,6 +207,25 @@ window.makeMap=function(el,onSelect){
          const push=(gap-d)/2,tx=d?push*dx/d:push,ty=d?push*dy/d:0
          p.nx+=tx;p.ny+=ty;q.nx-=tx;q.ny-=ty
          done=false
+       }
+       if(dot){
+         // Keep the measured location fixed. Only displace the badge, carrying
+         // the previous direction through exact overlaps and camera rotations.
+         const dx=p.nx-dot.x,dy=p.ny-dot.y,d=hypot(dx,dy)
+         if(d<21.99){
+           p.nx=dot.x+(d?22*dx/d:0)
+           p.ny=dot.y+(d?22*dy/d:dot.y<96?22:-22)
+           // At an edge, slide along the control instead of repeatedly
+           // pushing a number straight underneath it.
+           const x=p.nx,y=p.ny
+           contain(p)
+           if(p.nx!==x&&Math.abs(p.nx-dot.x)<22){
+             p.ny=dot.y+(dy<0?-1:1)*Math.sqrt(22**2-(p.nx-dot.x)**2)
+           }else if(p.ny!==y&&Math.abs(p.ny-dot.y)<22){
+             p.nx=dot.x+(dx<0?-1:1)*Math.sqrt(22**2-(p.ny-dot.y)**2)
+           }
+           done=false
+         }
        }
        contain(p)
      }
@@ -167,6 +253,7 @@ window.makeMap=function(el,onSelect){
      function blocked(lower){
        const cy=p.ny+(lower?36:-36)
        if(cy<18||cy>H-18||cy<78&&p.nx+half>W-240)return true
+       if(dot&&Math.abs(dot.x-p.nx)<half&&Math.abs(dot.y-cy)<26)return true
        return pins.some(q=>q!==p&&!q.btn.hidden&&Math.abs(q.nx-p.nx)<half&&Math.abs(q.ny-cy)<29)
      }
      if(blocked(below)&&!blocked(!below))below=!below
@@ -181,6 +268,7 @@ window.makeMap=function(el,onSelect){
  }
  new ResizeObserver(()=>{W=el.clientWidth;H=el.clientHeight;measureControls();const d=min(devicePixelRatio,2);canvas.width=W*d;canvas.height=H*d;update()}).observe(el)
  function focus(i,second=-1,angle){
+   pendingTrip=null
    guidedView=angle
    preview(-1);dismiss()
    if(i!==selected||second!==other){
@@ -237,8 +325,45 @@ window.makeMap=function(el,onSelect){
      .map(p=>({i:p.i,d:hypot(x-p.nx,y-p.ny)}))
      .filter(p=>p.d<=r).sort((a,b)=>a.d-b.d)
  }
+ function pickLocation(callback){
+   locationPick=callback
+   scene.classList.toggle('picking-location',!!callback)
+   preview(-1);dismiss()
+ }
+ function finishPick(result){
+   const callback=locationPick
+   pickLocation(null)
+   callback(result)
+ }
+ function pointOnTerrain(e){
+   if(!terrain||!S)return null
+   const rect=scene.getBoundingClientRect()
+   const u=(e.clientX-rect.left-W/2)/S,v=(e.clientY-rect.top-H*.51)/S
+   const {yaw,tilt,x,z,h}=view
+   const a=sin(yaw),b=cos(yaw),c=sin(tilt),d=cos(tilt)
+   // Invert the orthographic camera from the front clip plane towards the
+   // back. Stop at the first crossing, so a far hillside cannot win a tap.
+   const ray=t=>({x:x+b*u+a*(c*v+d*t),north:-z+a*u-b*(c*v+d*t)})
+   const step=.5/terrain.k
+   let above=null
+   for(let t=1400;t>=-1400;t-=step){
+     const point=ray(t)
+     if(!inBounds(point)){above=null;continue}
+     const delta=h-d*v+c*t-ground(point).y
+     if(above!==null&&delta<=0)return ray(t+step*(-delta)/(above-delta))
+     above=delta>0?delta:null
+   }
+   return null
+ }
  function pick(e){
    const hits=candidates(e)
+   if(locationPick){
+     if(hits.length&&hits[0].d<=12){
+       const [x,north]=anchors[hits[0].i]
+       finishPick({x,north})
+     }else finishPick(pointOnTerrain(e))
+     return
+   }
    if(!hits.length)return
    // A clear tap starts the audio immediately. Offer names only for a near tie.
    const tolerance=e.pointerType==='mouse'?2:6
@@ -295,8 +420,9 @@ window.makeMap=function(el,onSelect){
  }
  const zoom=k=>{cancelAnimationFrame(anim);preview(-1);dismiss();view.zoom=clamp(view.zoom*k,.62,14);update(true)}
  scene.onwheel=e=>{e.preventDefault();zoom(exp(-e.deltaY*.0015))}
- function reset(){pins[other]?.btn.classList.remove('below');other=-1;preview(-1);dismiss();move(init())}
- return {focus,preview,reset,zoom,
+ function reset(){pendingTrip=null;pins[other]?.btn.classList.remove('below');other=-1;preview(-1);dismiss();move(init())}
+ return {focus,preview,reset,zoom,setLocation,frameTrip,pickLocation,
+   centerLocation(){if(fix)frameTrip(fix,fix)},
    overview(){selected=-1;reset()},
    togglePins(){preview(-1);dismiss();layer.hidden=!layer.hidden},
    north(){move({...view,yaw:Math.round(view.yaw/(2*PI))*2*PI})},

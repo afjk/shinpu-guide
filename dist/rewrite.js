@@ -242,5 +242,5 @@ window.makeRewriter=function({docs,names,phrases,stop,speak,prime,auto,load=()=>
   function reset(){
     for(const card of cards.values())card.last=null
   }
-  return {attach,cancel,reset,close:()=>{cancel();reset();release()}}
+  return {attach,cancel,reset,get busy(){return !!job},close:()=>{cancel();reset();release()}}
 }

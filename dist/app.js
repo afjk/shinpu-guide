@@ -1,6 +1,10 @@
 'use strict';
 const $=id=>document.getElementById(id)
 const paths={
+ locate:'M3 11 21 3 13 21 11 13Z',
+ walk:'M14 3a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0 M5 13l2-4 5-2 3 4 4 1 M12 7l-2 7 4 3 1 5 M10 14l-2 4-4 3',
+ settings:'M4 7h9m4 0h3M4 17h3m4 0h9M17 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M11 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+ play:'M6 4 19 12 6 20Z',pause:'M7 5v14M17 5v14',next:'M9 5l7 7-7 7',
  pin:'M20 10C20 16 12 22 12 22S4 16 4 10a8 8 0 1 1 16 0 M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
  audio:'M3 9h4l5-4v14l-5-4H3z M16 8q4 4 0 8 M19 4q8 8 0 16',
  mute:'M3 9h4l5-4v14l-5-4H3z M16 9l6 6M22 9l-6 6',
@@ -166,7 +170,8 @@ function entry(text,user){
 function respond(answer,question,speechEnd){
  const {index,text,suggestions,pair,view,source,prompt,contextual,replay}=answer
  voiceInput.pause();silence()
- if(answer.resetInterest)rewrite.reset?.()
+ if(answer.resetInterest){rewrite.reset?.();field.reset()}
+ if(index>=0&&(answer.opening||answer.targeted||!question))field.mark(index)
  lastAnswer=text
  const wasClosed=$('chat').hidden
  $('cover').hidden=true;$('chat').hidden=false
@@ -225,6 +230,18 @@ const voiceInput=makeVoiceInput({
    if(first)respond(first)
    else voiceInput.resume()
  }
+})
+// Automatic visits must yield to a question, an active microphone or a
+// pending rewrite. Only the narration started by this visit belongs to it.
+let fieldVoice=null
+const field=makeFieldGuide({
+ map,
+ busy:()=>!!(voice||voiceInput.active||rewrite.busy||!$('search-progress').hidden||
+   document.activeElement===$('input')||$('input').value.trim()||
+   !$('voice-panel').hidden||document.querySelector('dialog[open]')),
+ prime:()=>{if(auto)narration.prime()},
+ arrive(index){selectPoint(index);fieldVoice=voice},
+ stopAudio(){if(fieldVoice&&voice===fieldVoice)silence();fieldVoice=null}
 })
 $('input').addEventListener('focus',()=>{if(voiceInput.continuous){stopListening();silence()}})
 document.addEventListener('visibilitychange',()=>{if(document.hidden){stopListening();silence()}})

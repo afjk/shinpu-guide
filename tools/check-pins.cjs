@@ -114,5 +114,69 @@ setImmediate(()=>{
  selected.length=0
  pins.forEach((_,i)=>tap(badge(i)))
  assert.deepEqual(selected,pins.map((_,i)=>i))
+ const marker=scene.children.find(e=>e.id==='location-marker')
+ const markerPoint=()=>marker.style.transform.match(/translate3d\(([^,]+)px,([^,]+)px,/).slice(1).map(Number)
+ const place=i=>({x:anchors[i][0],north:anchors[i][1],accuracy:10})
+ const distance=([x,y],[u,v])=>Math.hypot(x-u,y-v)
+ function verifyDot(i){
+   assert(!marker.hidden)
+   assert(distance(markerPoint(),pos(i))<.01,'marker left its geographic anchor')
+   assert(Math.abs(parseFloat(marker.style.height)-parseFloat(marker.style.width)*Math.sin(view.tilt))<.01)
+   pins.forEach((p,j)=>{
+     if(!p.hidden)assert(distance(markerPoint(),badge(j))>=20,'marker obscured pin '+j+' at '+i)
+   })
+   checkProjection();checkNumbers()
+ }
+ assert(marker.hidden)
+ const initial={...view}
+ for(let i=0;i<pins.length;i++){
+   map.setLocation(place(i));flush()
+   last=null;verifyDot(i)
+   assert.deepEqual(view,initial,'a position update moved the camera')
+ }
+ for(let i=0;i<pins.length;i++){
+   map.setLocation(place(i));flush()
+   last=null
+   pointer('down',[60,150])
+   for(let n=1;n<=360;n++){
+     pointer('move',[60+n*Math.PI/(180*.008),150])
+     verifyDot(i)
+   }
+   pointer('up',[60,150])
+ }
+ map.togglePins();assert(layer.hidden&&!marker.hidden)
+ map.setLocation({x:416.3,north:343.4,accuracy:15})
+ map.centerLocation();flush()
+ assert(distance(markerPoint(),[W/2,H*.51])<.01)
+ let picked=[]
+ const choose=()=>map.pickLocation(pt=>picked.push(pt))
+ choose()
+ pointer('down',[60,150]);pointer('move',[90,145]);pointer('up',[90,145])
+ assert.equal(picked.length,0,'drag was counted as a location pick')
+ tap(markerPoint())
+ assert(distance([picked[0].x,picked[0].north],[416.3,343.4])<.1)
+ map.togglePins();map.overview();flush()
+ choose();tap(badge(5))
+ assert.deepEqual(picked[1],{x:574,north:69})
+ choose();tap([1,1]);assert.equal(picked[2],null)
+ choose();map.pickLocation(null);tap(badge(5))
+ assert.equal(picked.length,3);assert.equal(selected.length,15)
+ for(let i=0;i<anchors.length;i++)for(let j=0;j<anchors.length;j++){
+   map.frameTrip(place(i),place(j));flush()
+   for(const k of [i,j]){
+     map.setLocation(place(k));flush()
+     assert(!marker.hidden,'trip endpoint outside map')
+     assert(distance(markerPoint(),pos(k))<.01)
+   }
+ }
+ for(const [x,north] of [[0,0],[800,600]]){
+   map.setLocation({x,north,accuracy:3})
+   map.centerLocation();flush()
+   assert(distance(markerPoint(),[W/2,H*.51])<.01)
+ }
+ for(const bad of [{x:-1,north:10},{x:0,north:NaN},null]){
+   map.setLocation(bad);flush();assert(marker.hidden)
+ }
+ console.log('Location marker, accuracy, rotating with 14 pins, trip framing, terrain picking and cancellation OK')
  console.log('393×360, 14 visible numbers and tap targets, 360° projection, drag, pinch, visibility, taps, close pairs, comparison and keyboard OK')
 })

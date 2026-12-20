@@ -29,13 +29,14 @@ for(const [tag,id] of source('index.html').matchAll(/<[^<>]*\bid="([^"]+)"[^<>]*
 function el(id){assert(ids.has(id),'missing #'+id);return ids.get(id)}
 assert.equal(el('conversation').hidden,false)
 const doc=Object.assign(new EventTarget(),{
-  createElement:()=>new Element(),getElementById:el,querySelectorAll:()=>[]
+  createElement:()=>new Element(),getElementById:el,querySelectorAll:()=>[],querySelector:()=>null
 })
 const events=new EventTarget()
-let callbacks,audio,utterance,search,rewriting,defer=false,continuous=false,listening=false
+let field,callbacks,audio,utterance,search,rewriting,defer=false,continuous=false,listening=false
 let focused=[]
 const mic={
   get continuous(){return continuous},
+  get active(){return continuous||listening},
   stop(){continuous=listening=false},
   pause(){listening=false},
   resume(){
@@ -47,6 +48,7 @@ const mic={
 const box=createContext({
   document:doc,addEventListener:events.addEventListener.bind(events),
   requestAnimationFrame:fn=>fn(),
+  makeFieldGuide(options){field=options;return {reset(){},mark(i){assert(i>=0)}}},
   makeVoiceInput(options){callbacks=options;return mic},
   makeNarration(options){
     audio=options
@@ -87,9 +89,12 @@ function finish(){
 }
 const replay=()=>el('log').lastElementChild.querySelector('.replay').click()
 
+el('input').value=''
+assert.equal(field.busy(),false)
 // The old one-shot path must never open the microphone on its own.
 callbacks.ask('誰が築いたの？',123)
 assert.equal(utterance.speechEnd,123)
+assert(field.busy())
 assert.equal(utterance.voice,'yamato')
 assert.equal(utterance.tone,'soft')
 finish()
@@ -98,6 +103,7 @@ el('all').click()
 begin()
 assert.equal(continuous,true)
 finish()
+assert(field.busy(),'Never interrupt an active conversation')
 // Spoken requests recenter the actual map and restore hidden labels. Keeping
 // the old utterance text in the log must not prevent selection or ASR disambiguation.
 el('labels').click()
@@ -183,4 +189,15 @@ for(const leave of [
   last.done()
   assert(!continuous&&!listening,String(leave))
 }
+el('voice-panel').hidden=true
+field.arrive(0)
+assert.equal(el('title').textContent,'本丸')
+assert(utterance)
+field.stopAudio()
+assert(!utterance)
+field.arrive(1)
+el('list').children[2].click()
+field.stopAudio()
+assert(utterance,'End GPS must not interrupt a manually selected guide')
+finish()
 console.log('App conversation OK: one-shot, automatic turns, playback, search, rewrite, mute, restart, lifecycle')

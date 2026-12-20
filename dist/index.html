@@ -4,6 +4,8 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>新府城跡｜立体ガイド</title>
 <link rel="stylesheet" href="style.css?v=15">
+<link rel="stylesheet" href="location-marker.css?v=17">
+<link rel="stylesheet" href="field.css?v=17">
 </head>
 <body>
 <header>
@@ -56,9 +58,20 @@
 <div class="caption"><span>山梨県点群データを加工 ｜ ピンは目安</span><span id="hint">ドラッグで回転　右ドラッグで移動　ホイールで拡大</span></div>
 </section>
 <aside>
+<div id="walk-bar" hidden>
+  <button id="walk-settings" aria-label="現地ガイドの設定" aria-describedby="walk-mode walk-quality walk-state" aria-haspopup="dialog">
+    <span><b id="walk-mode"></b><small id="walk-quality"></small><i data-icon="settings"></i></span>
+    <strong id="walk-state"></strong>
+  </button>
+  <button id="walk-pause" aria-label="一時停止"><i data-icon="pause"></i></button>
+  <button id="walk-next">次へ<i data-icon="next"></i></button>
+  <button id="walk-center" aria-label="現在地を表示" hidden><i data-icon="target"></i></button>
+  <button id="walk-end" aria-label="現地ガイドを終了"><i data-icon="close"></i></button>
+</div>
 <div id="cover">
 <div class="eyebrow"><i data-icon="pin"></i>山梨県 韮崎市</div>
-<h2>城跡をめぐる</h2>
+<div class="cover-head"><h2>城跡をめぐる</h2>
+<button id="walk-open" aria-haspopup="dialog"><i data-icon="locate"></i>現地ガイド</button></div>
 <div id="starters" aria-label="気になる質問から始める">
 <button id="start-stay" type="button">勝頼は何日住んだ？</button>
 <button id="start-moat" type="button">堀に水はあった？</button>
@@ -88,8 +101,36 @@
 </div>
 </aside>
 </main>
+<dialog id="walk" aria-labelledby="walk-title">
+  <div class="head"><h2 id="walk-title">現地ガイド</h2><button id="walk-dismiss" aria-label="閉じる"><i data-icon="close"></i></button></div>
+  <p class="walk-intro">青い点が現在地です。地点の近くで5秒ほど過ごすと案内が始まります。</p>
+  <section class="trial">
+    <h3><i data-icon="walk"></i>GPSシミュレーション</h3>
+    <p>自宅で試せます。端末の位置情報は使いません。</p>
+    <label class="field-row">行き先<select id="walk-stop"></select></label>
+    <div class="field-row" role="group" aria-labelledby="accuracy-label"><span id="accuracy-label">測位精度</span><div id="walk-accuracy">
+      <button aria-pressed="true" data-accuracy="5">±5 m</button>
+      <button aria-pressed="false" data-accuracy="12">±12 m</button>
+      <button aria-pressed="false" data-accuracy="30">±30 m</button>
+    </div></div>
+    <label class="walk-chain"><input type="checkbox" id="walk-auto">案内が終わったら次の地点へ進む</label>
+    <button id="walk-start"><i data-icon="play"></i><span id="walk-start-text">シミュレーション開始</span></button>
+    <div class="walk-secondary">
+      <button id="walk-pick"><i data-icon="pin"></i>地図で位置を指定</button>
+      <button id="walk-restart" hidden>案内をリセット</button>
+    </div>
+  </section>
+  <section class="real">
+    <h3><i data-icon="locate"></i>新府城跡にいる方</h3>
+    <p>位置情報はこの画面でのみ使用し、保存・送信しません。地点と移動は目安です。現地の案内表示に従ってください。</p>
+    <button id="walk-live">現在地を使って開始</button>
+  </section>
+</dialog>
 <dialog id="info"><div class="head"><h2>使い方と資料</h2><button aria-label="閉じる" onclick="this.closest('dialog').close()"><i data-icon="close"></i></button></div>
 <h3>地形を動かす</h3><p>指1本で左右に回転、上下に傾けます。指2本で動かすと平行移動、間隔を変えると拡大・縮小できます。マウスでは右ドラッグで移動、ホイールで拡大できます。</p>
+<h3>現地ガイド</h3>
+<p>一覧の「現地ガイド」から「シミュレーション開始」を押すと、位置情報を許可せずに試せます。青い点が選んだ地点に近づきます。「次へ」で移動し、左の設定欄で行き先や精度を変えられます。「地図で位置を指定」では、地形上や番号をタップして現在地を置けます。移動は時間を縮めた直線のシミュレーションで、見学ルートは示していません。</p>
+<p>現地では「現在地を使って開始」で位置情報の利用を許可し、画面を開いたままお使いください。目安は半径20 m以内に5秒間です。測位精度が15 mを超える場合や、複数の地点を区別できないときは自動案内を保留します。会話モード中や音声の再生中も割り込みません。同じ場所の自動案内は1回です。何度でも番号から聞き直せます。×で測位と案内を終了します。</p>
 <h3>案内を聞く・質問する</h3><p>地形上の番号か一覧の地名をタップすると案内が始まります。地形を動かしても、画面内の番号は一覧と同じです。近くの候補が出たら、聞きたい地名を選んでください。右側のピンのボタンで、地点をすべて隠せます。読み上げ中に停止ボタンを押すと中断できます。「もっと詳しく」「ここの標高は？」のように続けてみてください。「本丸と二の丸の高低差は？」と質問すると、比較する2地点を赤と緑で表示します。全体に戻すと14地点を見渡せます。回答は用意した資料の範囲に限られます。</p>
 <p>文字の質問はこのページ内で処理し、履歴は再読み込みで消えます。左のマイクを押し、初回は「マイクを使う」を選んでください。「聞いています」と出たら話します。話し終わると自動で質問します。「完了」で早めに確定できます。「声を選ぶ」から、話者と声質を組み合わせて選べます。変更するたびに直前の案内が流れます。選んだ話者と声質はこのブラウザに保存します。再生が制限されている場合は、画面下に表示される再生ボタンを押してください。</p>
 <h3>気になるところから聞く</h3>
@@ -172,5 +213,5 @@
 <label id="rewrite-setting" hidden><input type="checkbox" id="rewrite-auto">次の質問にも使う</label>
 <div id="rewrite-cleanup" hidden><button id="rewrite-off">モデルを停止</button><button id="rewrite-erase">保存データを削除</button></div>
 </dialog>
-<script src="points.js"></script><script src="dialogue.js?v=15"></script><script src="render.js"></script><script src="terrain.js?v=15"></script><script src="narration.js?v=13"></script><script src="microphone.js?v=14"></script><script src="semantic.js?v=11"></script><script src="qwen/phrases.js?v=15"></script><script src="rewrite.js?v=15"></script><script src="tour-stories.js?v=15"></script><script src="topic-questions.js?v=15"></script><script src="tour.js?v=15"></script><script src="conversation.js?v=15"></script><script src="app.js?v=16"></script>
+<script src="points.js"></script><script src="dialogue.js?v=15"></script><script src="render.js"></script><script src="terrain.js?v=17"></script><script src="narration.js?v=13"></script><script src="microphone.js?v=17"></script><script src="semantic.js?v=11"></script><script src="qwen/phrases.js?v=15"></script><script src="rewrite.js?v=17"></script><script src="tour-stories.js?v=15"></script><script src="topic-questions.js?v=15"></script><script src="tour.js?v=15"></script><script src="conversation.js?v=15"></script><script src="geo.js?v=17"></script><script src="arrival.js?v=17"></script><script src="field.js?v=17"></script><script src="app.js?v=17"></script>
 </body></html>

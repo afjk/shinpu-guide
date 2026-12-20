@@ -364,5 +364,5 @@ window.makeVoiceInput=function({ask,silence,note,prime,prepareSearch,started}){
   input.addEventListener('input',()=>{if(el('note').textContent===keyboardHelp)note('')})
   window.addEventListener('pagehide',stop)
   document.addEventListener?.('visibilitychange',()=>{if(document.hidden)stop()})
-  return {stop,pause,resume,get continuous(){return !!session?.continuous}}
+  return {stop,pause,resume,get active(){return !!session},get continuous(){return !!session?.continuous}}
 }
