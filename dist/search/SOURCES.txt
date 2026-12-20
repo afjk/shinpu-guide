@@ -1,0 +1,19 @@
+新府城跡ガイドの日本語検索
+
+Ruri v3 30m / Nagoya University, cl-nagoya / Apache License 2.0
+https://huggingface.co/cl-nagoya/ruri-v3-30m
+https://huggingface.co/cl-nagoya/ruri-v3-30m/resolve/24899e5de370b56d179604a007c0d727bf144504/tokenizer.json
+The original tokenizer vocabulary and scores were packed into vocab.bin without changing their order.
+License: LICENSE.txt
+
+Ruri v3 30m ONNX int8 / onnx-community / Apache License 2.0
+https://huggingface.co/onnx-community/ruri-v3-30m-ONNX/resolve/1b41a27f31213fc55a9c4653c067770e39406408/onnx/model_int8.onnx
+SHA-256 bd07545fa4eb8e7765939536944da1138a7e61441d81633adfa1faf218df6bb1
+Split into four consecutive parts for static delivery. Weights unchanged.
+License: LICENSE.txt
+
+ONNX Runtime Web 1.31.1 / Microsoft Corporation / MIT
+https://www.npmjs.com/package/onnxruntime-web/v/1.31.1
+ort.wasm.bundle.min.mjs and ort-wasm-simd-threaded.wasm were renamed to ort.js and ort.wasm.
+https://github.com/microsoft/onnxruntime/tree/v1.31.1
+License and notices: ORT-LICENSE.txt, ORT-Notices.txt

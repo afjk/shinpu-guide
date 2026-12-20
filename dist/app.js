@@ -1,0 +1,231 @@
+'use strict';
+const $=id=>document.getElementById(id)
+const paths={
+ pin:'M20 10C20 16 12 22 12 22S4 16 4 10a8 8 0 1 1 16 0 M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+ audio:'M3 9h4l5-4v14l-5-4H3z M16 8q4 4 0 8 M19 4q8 8 0 16',
+ mute:'M3 9h4l5-4v14l-5-4H3z M16 9l6 6M22 9l-6 6',
+ help:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 5 2.3q-2 1.2-2 2.7M12 17v.2',
+ fit:'M3 9V4h5M16 4h5v5M3 15v5h5M16 20h5v-5M8 12h8M12 8v8',
+ move:'M2 12h20M12 2v20M5 9l-3 3 3 3M19 9l3 3-3 3M9 5l3-3 3 3M9 19l3 3 3-3',
+ plus:'M4 12h16M12 4v16',minus:'M4 12h16',
+ grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+ target:'M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M12 1v5M12 18v5M1 12h5M18 12h5M14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+ mic:'M9 6a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM5 11a7 7 0 1 0 14 0M12 18v4M9 22h6',
+ send:'M5 12l7-7 7 7M12 5v15',close:'M5 5l14 14M19 5 5 19',stop:'M5 5h14v14H5z'
+}
+const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[k]+'"/></svg>'
+document.querySelectorAll('[data-icon]').forEach(e=>e.innerHTML=icon(e.dataset.icon))
+let active=-1,auto=true,voice=null
+const note=t=>$('note').textContent=t
+const player=$('player'), testButton=$('test-audio')
+const voiceTest='新府城跡へようこそ。気になる場所を選んでください。'
+const narration=makeNarration({
+ player,status:$('engine-status'),continuous:()=>voiceInput.continuous,
+ timing(ms,total){
+   $('tts-delay').textContent='再生まで 約'+ms+' ms'
+   if(total!=null){
+     $('reply-delay').textContent='直近の音声質問　話し終わりから約'+(total/1000).toFixed(2)+'秒'
+     $('reply-delay').hidden=false
+   }
+ }
+})
+const voiceOptions=[...document.querySelectorAll('[data-voice]')]
+const toneOptions=[...document.querySelectorAll('[data-tone]')]
+const toneHints={
+ standard:'もとの声の高さと抑揚です。',
+ soft:'少し低めで、穏やかな響きです。',
+ clear:'抑揚をつけ、言葉の輪郭を際立たせます。'
+}
+let narrator='mio',tone='standard',lastAnswer=''
+try{
+ if(localStorage.getItem('shinpu.voice')==='yamato')narrator='yamato'
+ const saved=localStorage.getItem('shinpu.tone')
+ if(toneOptions.some(b=>b.dataset.tone===saved))tone=saved
+}catch{}
+const example=()=>$('chat').hidden||!lastAnswer?voiceTest:lastAnswer
+function updateVoice(){
+ for(const b of voiceOptions)b.setAttribute('aria-pressed',b.dataset.voice===narrator)
+ for(const b of toneOptions)b.setAttribute('aria-pressed',b.dataset.tone===tone)
+ $('tone-hint').textContent=toneHints[tone]
+}
+function picker(open,stopTest=true){
+ $('voice-panel').hidden=!open
+ $('choose-voice').setAttribute('aria-expanded',open)
+ if(!open&&stopTest&&voice?.button===testButton)silence()
+ if(open){
+   if(voiceInput.continuous){stopListening();silence()}
+   const inChat=!$('chat').hidden&&lastAnswer
+   $('voice-hint').textContent=inChat?'同じ案内を、選んだ声で聞き比べられます。':'話者や声質を選ぶと、あいさつが流れます。'
+ }
+}
+$('choose-voice').onclick=()=>picker($('voice-panel').hidden)
+$('close-voices').onclick=()=>{picker(false);$('choose-voice').focus()}
+document.addEventListener('click',e=>{if(!$('voice-panel').hidden&&!$('voices').contains(e.target))picker(false)})
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('voice-panel').hidden)$('close-voices').click()})
+function choose(speaker,style){
+ narrator=speaker
+ tone=style
+ try{
+   localStorage.setItem('shinpu.voice',narrator)
+   localStorage.setItem('shinpu.tone',tone)
+ }catch{}
+ updateVoice()
+ silence()
+ speak(example(),testButton)
+}
+for(const b of voiceOptions)b.onclick=()=>choose(b.dataset.voice,tone)
+for(const b of toneOptions)b.onclick=()=>choose(narrator,b.dataset.tone)
+updateVoice()
+function playback(b,state){
+ const label=state==='loading'?'準備中…':state==='playing'?'停止':b===testButton?'音声テスト':(b.dataset.listen||'もう一度聞く')
+ b.innerHTML=(state?icon('stop'):icon('audio'))+label
+}
+const search=makeSearch({
+ docs:guide.documents,names:points.map(p=>p.name),
+ report:msg=>{$('search-status').textContent=msg},
+ waiting:msg=>{
+   $('search-progress').hidden=!msg
+   $('search-wait').textContent=msg
+ }
+})
+$('stop-search').onclick=()=>{search.cancel();voiceInput.resume()}
+const rewrite=makeRewriter({
+ docs:guide.documents,names:points.map(p=>p.name),phrases:shinpuPhrases,
+ stop:()=>{stopListening();silence()},speak,prime:()=>narration.prime(),auto:()=>auto
+})
+playback($('original-listen'),false)
+playback($('alt-listen'),false)
+function silence(){
+ rewrite.cancel()
+ search.cancel()
+ narration.stop()
+ if(voice)playback(voice.button,false)
+ voice=null
+ $('media-bar').hidden=true
+ note('')
+}
+function stopListening(){voiceInput.stop()}
+function speak(text,button,speechEnd){
+ const same=voice?.button===button
+ voiceInput.pause();silence()
+ if(same)return voiceInput.resume()
+ const item=voice={button}
+ $('tts-delay').textContent=''
+ playback(button,'loading')
+ narration.play({
+   text,voice:narrator,tone,speechEnd,
+   done:()=>{if(voice===item){silence();voiceInput.resume()}},
+   playing:msg=>{if(voice===item){playback(button,'playing');note(msg)}},
+   error:msg=>{if(voice===item){stopListening();silence();picker(false);note(msg)}},
+   controls:()=>{
+     if(voice!==item)return
+     stopListening()
+     picker(false,false)
+     playback(button,'playing')
+     $('media-bar').hidden=false
+     note('下の再生ボタンをタップしてください。')
+   }
+ })
+}
+playback(testButton,false)
+testButton.onclick=()=>speak(example(),testButton)
+$('close-player').onclick=silence
+$('sound').onclick=()=>{
+ auto=!auto;$('sound').setAttribute('aria-pressed',auto)
+ $('sound').innerHTML=icon(auto?'audio':'mute')+'<span>音声'+(auto?'オン':'オフ')+'</span>'
+ if(!auto){silence();voiceInput.resume()}
+ else if(!voice){
+   if(!$('chat').hidden)$('log').lastElementChild.querySelector('.replay')?.click()
+ }
+}
+const talk=makeConversation({guide,phrases:shinpuPhrases})
+$('start-stay').onclick=()=>ask(shinpuQuestions['0.duration'])
+$('start-moat').onclick=()=>ask(shinpuQuestions['6.intro'])
+const map=makeMap($('map'),selectPoint)
+$('labels').onclick=()=>{ map.togglePins();$('labels').setAttribute('aria-pressed',!$('pins').hidden) }
+$('north').onclick=map.north;$('reset').onclick=map.reset
+$('pan').onclick=()=>{let p=map.pan();$('pan').setAttribute('aria-pressed',p);$('hint').textContent=p?'移動モード　ドラッグで位置を調整':'ドラッグで回転　右ドラッグで移動　ホイールで拡大'}
+$('plus').onclick=()=>map.zoom(1.22);$('minus').onclick=()=>map.zoom(1/1.22)
+$('help').onclick=()=>{stopListening();silence();$('info').showModal()}
+$('focus').onclick=()=>active<0?map.reset():map.focus(active)
+$('all').onclick=()=>{talk.overview();active=-1;stopListening();silence();note('');$('cover').hidden=false;$('chat').hidden=true;map.overview()}
+const sources=new Map()
+points.forEach((p,i)=>{
+ const b=document.createElement('button')
+ b.innerHTML='<b>'+String(i+1)+'</b>'+p.name;b.onclick=()=>selectPoint(i);$('list').append(b)
+ b.onpointerenter=e=>{if(e.pointerType==='mouse')map.preview(i)}
+ b.onfocus=()=>{if(b.matches(':focus-visible'))map.preview(i)}
+ b.onpointerleave=b.onblur=()=>map.preview(-1)
+ sources.set(p.source,[...(sources.get(p.source)||[]),p.name])
+})
+for(let [url,names] of sources){const a=document.createElement('a');a.textContent=names.join('・')+'の資料';a.target='_blank';a.rel='noopener';a.href=url;$('sources').append(a)}
+function entry(text,user){
+ const e=document.createElement('div');e.className='entry'+(user?' user':'');e.textContent=text;$('log').append(e);return e
+}
+function respond(answer,question,speechEnd){
+ const {index,text,suggestions,pair,view,source,prompt,contextual,replay}=answer
+ voiceInput.pause();silence()
+ if(answer.resetInterest)rewrite.reset?.()
+ lastAnswer=text
+ const wasClosed=$('chat').hidden
+ $('cover').hidden=true;$('chat').hidden=false
+ const p=points[index]
+ $('title').textContent=p?.name||'新府城跡';$('kana').textContent=p?.kana||'しんぷじょうあと'
+ if((pair||answer.targeted)&&$('pins').hidden)$('labels').click()
+ if(pair){
+   map.focus(pair[0],pair[1],view)
+ }else if(answer.targeted||!question||active!==index||wasClosed||view){if(view)map.focus(index,-1,view);else map.focus(index)}
+ active=index
+ if(question)entry(question,true)
+ const e=entry(text),line=document.createElement('div'),button=document.createElement('button')
+ line.className='playback';line.innerHTML='<strong>'+(p?.name||'新府城跡')+'の案内</strong>';line.append(button);e.prepend(line)
+ button.className='replay'
+ const body=e.lastChild,heading=line.querySelector('strong')
+ let spoken=text
+ button.onclick=()=>speak(spoken,button);playback(button,false)
+ $('suggest').replaceChildren()
+ for(let q of suggestions){let b=document.createElement('button');b.textContent=q;b.onclick=()=>ask(q);$('suggest').append(b)}
+ $('suggest').scrollLeft=0
+ const scroll=()=>requestAnimationFrame(()=>{$('log').scrollTop=$('log').scrollHeight})
+ scroll()
+ const deferred=rewrite.attach({text:source||text,interest:answer.interest||talk.interest,question:contextual||replay?undefined:question,line,play:button,
+   apply:result=>{
+     result+=prompt||''
+     talk.setSpoken(answer,result)
+     spoken=lastAnswer=result
+     body.textContent=result
+     heading.textContent='AIの言い換え'
+     scroll()
+     if(auto)speak(result,button,speechEnd);else voiceInput.resume()
+   },
+   fallback:()=>{if(auto)speak(text,button,speechEnd);else voiceInput.resume()}
+ })
+ if(!deferred){if(auto)speak(text,button,speechEnd);else voiceInput.resume()}
+}
+function selectPoint(i){if($('pins').hidden)$('labels').click();respond(talk.select(i))}
+function ask(text,speechEnd,kana){
+ text=text.trim()
+ if(!text)return
+ const plan=talk.plan(text,kana)
+ if(plan.reply)return respond(plan.reply,text,speechEnd)
+ voiceInput.pause();silence()
+ if(auto)narration.prime()
+ search.run(plan.query||text,plan.loc,matches=>respond(talk.finish(plan,matches),text,speechEnd))
+}
+$('input').oninput=()=>{
+ $('send').disabled=!$('input').value.trim()
+ if(!$('send').disabled)search.prepare()
+}
+$('question').onsubmit=e=>{e.preventDefault();let text=$('input').value;$('input').value='';$('send').disabled=true;$('input').blur();ask(text)}
+const voiceInput=makeVoiceInput({
+ ask,silence,note,prime:()=>{if(auto)narration.prime()},prepareSearch:search.prepare,
+ started(){
+   const first=talk.begin()
+   if(first)respond(first)
+   else voiceInput.resume()
+ }
+})
+$('input').addEventListener('focus',()=>{if(voiceInput.continuous){stopListening();silence()}})
+document.addEventListener('visibilitychange',()=>{if(document.hidden){stopListening();silence()}})
+
+window.addEventListener('pagehide',()=>{stopListening();silence();rewrite.close()})

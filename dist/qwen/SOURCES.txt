@@ -1,0 +1,23 @@
+新府城跡ガイド　案内の言い換え
+
+Qwen3-0.6B, Qwen Team, Apache License 2.0
+https://huggingface.co/Qwen/Qwen3-0.6B
+Unsloth Q4_K_M quantization, 396705472 bytes, downloaded on demand, verified and cached locally in 24 blocks.
+https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/resolve/50968a4468ef4233ed78cd7c3de230dd1d61a56b/Qwen3-0.6B-Q4_K_M.gguf
+SHA-256 ac2d97712095a558e31573f62f466a3f9d93990898b0ec79d7c974c1780d524a
+License: LICENSE-Qwen.txt
+
+wllama 4.1.0, Xuan Son Nguyen, MIT
+https://github.com/ngxson/wllama
+https://www.npmjs.com/package/@wllama/wllama/v/4.1.0
+esm/index.min.js renamed wllama.js
+SHA-256 2ecbe275d43cfcfb853d431dc4a988bfb39252410b4d647f51db867aa7d117c7
+esm/wasm/wllama.wasm renamed standard.wasm
+SHA-256 4479bbad00e1d88b434c846313ceac3e47b4fb96107e691546e78ea3d99f62f5
+https://www.npmjs.com/package/@wllama/wllama-compat/v/4.1.0
+wasm/wllama.wasm renamed compat.wasm
+SHA-256 2e2607e958db4acb1938fdda61bced292eefbde8d79bb6e3293db2392be8cd3d
+License: LICENSE-wllama.txt
+llama.cpp, the ggml authors, MIT
+https://github.com/ggml-org/llama.cpp
+License: LICENSE-llama.txt

@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>新府城跡｜立体ガイド</title>
+<link rel="stylesheet" href="style.css?v=15">
+</head>
+<body>
+<header>
+<svg class="crest" viewBox="0 0 48 40" aria-hidden="true"><path fill="currentColor" stroke="none" d="M13 9 24 1 35 9 24 17ZM0 19 11 11 22 19 11 27ZM26 19 37 11 48 19 37 27ZM13 29 24 21 35 29 24 37Z"/></svg>
+<h1>新府城跡</h1><span class="strap">立体ガイド</span>
+<div id="voices">
+<button id="choose-voice" aria-controls="voice-panel" aria-expanded="false">声を選ぶ<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+<section id="voice-panel" hidden aria-label="ガイドの声">
+<div class="speaker-head"><b>ガイドの声</b><button id="close-voices" aria-label="声の選択を閉じる"><i data-icon="close"></i></button></div>
+<p id="voice-hint">話者や声質を選ぶと、あいさつが流れます。</p>
+<div class="speaker-options" role="group" aria-label="話者">
+<button data-voice="mio" aria-pressed="true"><span>みお</span><small>高めの声</small></button>
+<button data-voice="yamato" aria-pressed="false"><span>やまと</span><small>低めの声</small></button>
+</div>
+<div class="tone-heading" id="tone-heading">声質</div>
+<div class="tone-options" role="group" aria-labelledby="tone-heading">
+<button data-tone="standard" aria-pressed="true">標準</button>
+<button data-tone="soft" aria-pressed="false">やわらか</button>
+<button data-tone="clear" aria-pressed="false">くっきり</button>
+</div>
+<p id="tone-hint" aria-live="polite">もとの声の高さと抑揚です。</p>
+<button id="test-audio">音声テスト</button>
+<div class="synthesis"><span id="engine-status" role="status">音声合成を準備中…</span><span id="tts-delay"></span></div>
+<p id="reply-delay" hidden></p>
+</section>
+</div>
+<button id="sound" aria-pressed="true" aria-label="自動読み上げ"><i data-icon="audio"></i><span>音声オン</span></button>
+<button id="help" aria-label="使い方と資料"><i data-icon="help"></i><span>使い方</span></button>
+</header>
+<main>
+<section id="map" aria-label="新府城跡の3D地形モデル">
+<div id="scene">
+<canvas aria-label="ドラッグで回転、2本指で移動・拡大"></canvas><div id="pins"></div>
+</div>
+<div id="nearby" role="group" aria-label="近くの地点から選ぶ" hidden></div>
+<div class="layers" role="group" aria-label="地形の表示設定">
+<button id="photo" aria-pressed="false" title="航空写真と陰影図を切り替え">航空写真</button>
+<button id="lines" aria-pressed="false" title="等高線の表示切替">等高線</button>
+<button id="fine" aria-pressed="false" aria-label="高精細な0.5m格子に切り替え" title="地形の格子間隔を切り替え">1 m</button>
+</div>
+<div class="progress"><span id="map-status" role="status"></span><button id="retry" hidden>再試行</button></div>
+<button id="north" title="北を上にする" aria-label="北を上にする"><div id="needle"><b>N</b><svg viewBox="0 0 24 36"><path d="M12 0 21 19 12 16 3 19Z" fill="#b53a2b"/><path d="M12 36 3 21 12 18 21 21Z" fill="#435752"/></svg></div></button>
+<div id="tools">
+<button id="labels" title="ピンの表示切替" aria-label="ピンの表示" aria-pressed="true"><i data-icon="pin"></i></button>
+<button id="reset" title="全体に戻す" aria-label="全体に戻す"><i data-icon="fit"></i></button>
+<button id="pan" aria-pressed="false" title="移動モード" aria-label="移動モード"><i data-icon="move"></i></button>
+<div><button id="plus" title="拡大" aria-label="拡大"><i data-icon="plus"></i></button>
+<button id="minus" title="縮小" aria-label="縮小"><i data-icon="minus"></i></button></div>
+</div>
+<div class="caption"><span>山梨県点群データを加工 ｜ ピンは目安</span><span id="hint">ドラッグで回転　右ドラッグで移動　ホイールで拡大</span></div>
+</section>
+<aside>
+<div id="cover">
+<div class="eyebrow"><i data-icon="pin"></i>山梨県 韮崎市</div>
+<h2>城跡をめぐる</h2>
+<div id="starters" aria-label="気になる質問から始める">
+<button id="start-stay" type="button">勝頼は何日住んだ？</button>
+<button id="start-moat" type="button">堀に水はあった？</button>
+</div>
+<div class="listHead"><b>ガイド地点</b><span>全14か所</span></div>
+<nav id="list" aria-label="ガイド地点"></nav>
+</div>
+<div id="chat" hidden>
+<div class="topic"><button id="all"><i data-icon="grid"></i>一覧</button><div><small id="kana"></small><h2 id="title"></h2><small id="elevation"></small></div><button id="focus" aria-label="選択地点を表示" title="選択地点を表示"><i data-icon="target"></i></button></div>
+<div id="log" role="log"></div>
+<div id="suggest"></div>
+</div>
+<div id="bottom">
+<div id="search-progress" hidden><span id="search-wait" role="status"></span><button type="button" id="stop-search">中止</button></div>
+<div id="note" role="status"></div>
+<div id="media-bar" hidden><audio id="player" controls playsinline preload="none" aria-label="ガイド音声"></audio><button id="close-player" aria-label="再生を閉じる"><i data-icon="close"></i></button></div>
+<div id="voice-status" hidden>
+<div class="input-state"><span id="voice-state" role="status"></span><div id="meter" hidden aria-hidden="true"><div id="meter-fill"></div></div></div>
+<button id="cancel-voice" type="button">中止</button><button id="finish-voice" type="button" hidden>完了</button>
+</div>
+<form id="question">
+<button type="button" id="mic" aria-label="音声で質問" title="音声で質問"><i id="mic-shape" data-icon="mic"></i></button>
+<input type="text" id="input" placeholder="質問を入力" aria-label="質問" autocomplete="off" maxlength="240" enterkeyhint="send">
+<button type="button" id="conversation" aria-pressed="false">会話モード</button>
+<button id="send" aria-label="送信" disabled><i data-icon="send"></i></button>
+</form>
+</div>
+</aside>
+</main>
+<dialog id="info"><div class="head"><h2>使い方と資料</h2><button aria-label="閉じる" onclick="this.closest('dialog').close()"><i data-icon="close"></i></button></div>
+<h3>地形を動かす</h3><p>指1本で左右に回転、上下に傾けます。指2本で動かすと平行移動、間隔を変えると拡大・縮小できます。マウスでは右ドラッグで移動、ホイールで拡大できます。</p>
+<h3>案内を聞く・質問する</h3><p>地形上の番号か一覧の地名をタップすると案内が始まります。地形を動かしても、画面内の番号は一覧と同じです。近くの候補が出たら、聞きたい地名を選んでください。右側のピンのボタンで、地点をすべて隠せます。読み上げ中に停止ボタンを押すと中断できます。「もっと詳しく」「ここの標高は？」のように続けてみてください。「本丸と二の丸の高低差は？」と質問すると、比較する2地点を赤と緑で表示します。全体に戻すと14地点を見渡せます。回答は用意した資料の範囲に限られます。</p>
+<p>文字の質問はこのページ内で処理し、履歴は再読み込みで消えます。左のマイクを押し、初回は「マイクを使う」を選んでください。「聞いています」と出たら話します。話し終わると自動で質問します。「完了」で早めに確定できます。「声を選ぶ」から、話者と声質を組み合わせて選べます。変更するたびに直前の案内が流れます。選んだ話者と声質はこのブラウザに保存します。再生が制限されている場合は、画面下に表示される再生ボタンを押してください。</p>
+<h3>気になるところから聞く</h3>
+<p>答えの下に、その話からつながる質問が出ます。選ぶか、声や文字で聞いてください。「歴史が好き」「地形を中心に」「発掘の話を聞きたい」「景色を見たい」「城の守りが気になる」でも話題を変えられます。</p>
+<p>「次のおすすめは？」で次の候補が出ます。「行ってみたい」で移動、「ここをもっと」で今の場所を掘り下げます。「説明だけ」で案内人からの問いかけを控えます。</p>
+<p>聞いた話や訪れた場所はこのページ内でのみ、説明や候補選びに使います。「案内をリセット」で、会話の表示を残して好みと訪問の記録を消せます。再読み込みすると会話も消えます。</p>
+<h3>案内の言い換えを試す</h3>
+<p>案内文の「言い換え」を押すと、元の案内と短い例を聞き比べられます。「この端末で生成する」を押したときだけ、Qwen3-0.6B を準備します。初回は約414 MBです。端末によっては時間がかかったり、メモリが足りず実行できないことがあります。</p>
+<p>選んだ地点や質問、これまでの話題に合わせて、確認した言い回しの範囲で短く言い換えます。通常の案内と同じ声で読み上げます。「次の質問にも使う」をオンにすると、このページを開いている間、対象の回答を自動で言い換えます。地点を選んだ直後の説明、数値の比較、聞き返し、資料にない質問には元の案内を使います。</p>
+<a href="qwen/SOURCES.txt" target="_blank" rel="noopener">言い換えモデルと実行環境の出典</a>
+<a href="qwen/LICENSE-Qwen.txt" target="_blank" rel="noopener">Qwen3 のライセンス</a>
+<a href="qwen/LICENSE-wllama.txt" target="_blank" rel="noopener">wllama のライセンス</a>
+<a href="qwen/LICENSE-llama.txt" target="_blank" rel="noopener">llama.cpp のライセンス</a>
+<h3>質問の意味検索</h3>
+<p>質問の入力を始めると、初回は約54 MBのデータを読み込みます。言い回しが違っても、Ruri v3 30M がこの端末で、選んだ地点と新府城全体の案内から近い内容を探します。質問文をサーバーに送りません。</p>
+<p>聞き返されたら、候補を選ぶか「一つ目」「二つ目」と答えてください。意味検索が使えないときも、地点の案内や「誰が築いたの？」などの質問は使えます。</p>
+<p id="search-status">質問の入力を待っています。</p>
+<a href="search/SOURCES.txt" target="_blank" rel="noopener">意味検索の出典</a>
+<a href="search/LICENSE.txt" target="_blank" rel="noopener">Ruri のライセンス</a>
+<a href="search/ORT-LICENSE.txt" target="_blank" rel="noopener">ONNX Runtime のライセンス</a>
+<a href="search/ORT-Notices.txt" target="_blank" rel="noopener">ONNX Runtime の第三者ライセンス</a>
+<h3>会話モード</h3>
+<p>「会話モード」を押して開始すると、案内が終わるたびにマイクが自動で次の声を待ちます。「聞いています」と出てからお話しください。案内中はマイクとの接続を保ちますが、話し声を質問として認識しません。途中で話したいときは、案内の「停止」を押してください。</p>
+<p>「4番を教えて」で大手門に移動します。「6番はどのくらい深い？」のように番号で質問したり、「4番と10番の違いは？」と2地点を比べたりできます。</p>
+<p>「見えた」「どこ？」と答えたり、別の質問をしたりできます。案内人からの問いかけを減らすには「説明だけ」と伝えてください。「会話終了」を押すか、聞き取り中に「会話終了」と言うとマイクを切ります。30秒間発話がないときや、ページを離れたときも終了します。通常のマイクボタンは一問ずつ使えます。</p>
+<h3>マイクの設定</h3>
+<p>iPhoneのSafariでマイクの許可画面が出ないときは、ページメニューから「ウェブサイトの設定」を開き、「マイク」を「確認」か「許可」にしてください。設定が反映されないときはページを再読み込みしてください。</p>
+<p>質問欄をタップし、キーボードのマイクを押して話してから送信する方法もあります。キーボードにマイクがないときは、iPhoneの「設定」→「一般」→「キーボード」→「音声入力を有効にする」を確認してください。</p>
+<p>ガイドのマイクは chibi-asr を使い、この端末で音声を文字にします。音声はサイトのサーバーに送信せず、録音ファイルも保存しません。キーボードからの音声入力には端末の設定が適用されます。</p>
+<a href="asr/SOURCES.txt" target="_blank" rel="noopener">音声認識の出典</a>
+<a href="asr/LICENSE.txt" target="_blank" rel="noopener">chibi-asr と chibi-runtime のライセンス</a>
+<h3>案内の音声</h3>
+<p>この端末で chibi-yomi が地名や人名を読み取り、chibi-tts（みお・やまと）が一文ずつ声にします。初回は約11 MBのデータを読み込みます。合成できないときは、利用できる場合に限り端末内の日本語音声を使います。「やわらか」「くっきり」では声の高さ、抑揚、音域のバランスを変えています。</p>
+<p>「声を選ぶ」の「再生まで」は、読み上げの依頼から最初の音を再生する予定時刻までの目安です。マイクで質問したときは、最後に声を検出してからの時間も表示します。スピーカーやイヤホンの遅延は含みません。</p>
+<a href="tts/SOURCES.txt" target="_blank" rel="noopener">音声合成の出典</a>
+<a href="tts/LICENSE.txt" target="_blank" rel="noopener">音声合成モデルとランタイムのライセンス</a>
+<a href="https://github.com/simulacra-inc/chibi-tts" target="_blank" rel="noopener">Simulacra　chibi-tts</a>
+<a href="https://github.com/simulacra-inc/chibi-yomi" target="_blank" rel="noopener">Simulacra　chibi-yomi</a>
+<h3>地形と出典</h3><p>山梨県の航空レーザー測量による、現在の地形です。範囲は東西800 m、南北600 m。縦と横の縮尺は同じです。ピンの位置は地形を観察するための目安です。遺構の正確な境界や現地での見学経路を示すものではありません。</p>
+<p>「航空写真」で地形に写真を重ね、「等高線」で5 mごとの線と25 mごとの太線を表示できます。右端の「1 m」を押すと、格子間隔が0.5 mの高精細版に切り替わります。初回は約8 MBを追加で読み込みます。</p>
+<p>標高は本丸約524 mを基準に換算したピン位置の概算です。撮影・測量当時の様子で、建物や堀の戦国期の姿を復元したものではありません。</p>
+<p>出典　山梨県「山梨県点群データ（航空LP・MMS）」の地形とオルソ画像を加工。元の地形モデルの高さを格子データとして再構成し、航空写真・陰影図・等高線を重ねています。</p>
+<a target="_blank" rel="noopener" href="https://www.geospatial.jp/ckan/dataset/yamanashi-pointcloud-2024">山梨県点群データ ｜ G空間情報センター</a>
+<a target="_blank" rel="noopener" href="https://creativecommons.org/licenses/by/4.0/deed.ja">クリエイティブ・コモンズ 表示 4.0 国際</a>
+<a href="https://www.city.nirasaki.lg.jp/material/files/group/15/meotoishi33.pdf#page=3" target="_blank" rel="noopener">韮崎市「新府城縄張図」</a>
+<a href="https://www.city.nirasaki.lg.jp/soshikiichiran/kyoikuka/bunkazaitanto/1_1/3/1344.html" target="_blank" rel="noopener">韮崎市「新府城跡」</a>
+<a href="https://www.pref.yamanashi.jp/bunka/maibun/yamanashinobunkazai_sb0005.html" target="_blank" rel="noopener">山梨県「山梨の文化財ガイド」</a>
+<a href="https://www.pref.yamanashi.jp/documents/102964/kofujoseibi_pub2.pdf#page=25" target="_blank" rel="noopener">山梨県「新府城の規模・築城」</a><div id="sources"></div>
+</dialog>
+<dialog id="privacy" aria-labelledby="voice-title" aria-describedby="voice-copy">
+<div class="head"><h2 id="voice-title">音声で質問</h2><button id="cancel" aria-label="閉じる"><i data-icon="close"></i></button></div>
+<p id="voice-copy"></p>
+<p id="mic-code" hidden></p>
+<p class="voice-local">音声はこの端末で認識します。初回は音声認識に約18 MB、質問の意味検索に約54 MBを読み込みます。</p>
+<button id="agree"><i data-icon="mic"></i>マイクを使う</button>
+<a id="direct-guide" href="./" target="_blank" rel="noopener" hidden>ブラウザでガイドを開く</a>
+<button id="dictate">キーボードで音声入力</button>
+</dialog>
+<dialog id="rewrite" aria-labelledby="rewrite-title">
+<div class="head"><h2 id="rewrite-title">案内を聞き比べる</h2><button id="rewrite-close" aria-label="閉じる"><i data-icon="close"></i></button></div>
+<div class="version">
+<div class="head"><h3>元の案内</h3><button id="original-listen" data-listen="聞く" aria-label="元の案内を聞く"></button></div>
+<p id="rewrite-original"></p>
+</div>
+<div class="version alternate">
+<div class="head"><h3 id="rewrite-label">短い案内の例</h3><button id="alt-listen" data-listen="聞く" aria-label="言い換えを聞く"></button></div>
+<p id="rewrite-output" aria-live="polite"></p>
+</div>
+<div id="rewrite-media"></div>
+<div id="rewrite-model"><b>Qwen3-0.6B</b><span>端末内で生成・試験版</span></div>
+<p id="rewrite-info">初回はHugging Faceからモデルを取得します。合計約414 MBです。Wi-Fiをおすすめします。質問は外部に送信しません。</p>
+<progress id="rewrite-progress" max="1" hidden></progress>
+<p id="rewrite-status" role="status"></p>
+<button id="rewrite-action">この端末で生成する</button>
+<details id="rewrite-file"><summary>モデルをファイルから読み込む</summary>
+<p>自動取得できないときは、リンク先のファイルを端末に保存し、下で選択してください。ファイルは外部に送信しません。</p>
+<a href="https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/resolve/50968a4468ef4233ed78cd7c3de230dd1d61a56b/Qwen3-0.6B-Q4_K_M.gguf?download=true" target="_blank" rel="noopener noreferrer">Qwen3-0.6B-Q4_K_M.gguf（397 MB）</a>
+<input type="file" id="rewrite-input" aria-label="ダウンロードしたGGUFを選択">
+</details>
+<label id="rewrite-setting" hidden><input type="checkbox" id="rewrite-auto">次の質問にも使う</label>
+<div id="rewrite-cleanup" hidden><button id="rewrite-off">モデルを停止</button><button id="rewrite-erase">保存データを削除</button></div>
+</dialog>
+<script src="points.js"></script><script src="dialogue.js?v=15"></script><script src="render.js"></script><script src="terrain.js?v=15"></script><script src="narration.js?v=13"></script><script src="microphone.js?v=14"></script><script src="semantic.js?v=11"></script><script src="qwen/phrases.js?v=15"></script><script src="rewrite.js?v=15"></script><script src="tour-stories.js?v=15"></script><script src="topic-questions.js?v=15"></script><script src="tour.js?v=15"></script><script src="conversation.js?v=15"></script><script src="app.js?v=15"></script>
+</body></html>

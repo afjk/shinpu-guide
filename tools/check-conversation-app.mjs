@@ -1,0 +1,184 @@
+// Exercise actual app event handlers and dialogue, replacing asynchronous device/model
+// boundaries only. Voice capture and acoustic timing are checked in check-continuous.mjs.
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {createContext,runInContext} from 'node:vm'
+
+class Element extends EventTarget {
+  dataset={}
+  children=[]
+  append(child){this.children.push(child)}
+  prepend(child){this.children.unshift(child)}
+  replaceChildren(){this.children=[]}
+  get lastElementChild(){return this.children.at(-1)}
+  get lastChild(){return this}
+  setAttribute(k,v){this[k]=v}
+  showModal(){this.open=true}
+  click(){this.onclick()}
+  focus(){this.dispatchEvent(new Event('focus'))}
+  querySelector(selector){
+    if(selector==='strong')return this.heading??=new Element()
+    if(selector==='.replay')return this.children[0].lastElementChild
+  }
+}
+const source=file=>readFileSync(new URL('../dist/'+file,import.meta.url),'utf8')
+const ids=new Map()
+for(const [tag,id] of source('index.html').matchAll(/<[^<>]*\bid="([^"]+)"[^<>]*>/g)){
+  ids.set(id,Object.assign(new Element(),{hidden:/\bhidden\b/.test(tag)}))
+}
+function el(id){assert(ids.has(id),'missing #'+id);return ids.get(id)}
+assert.equal(el('conversation').hidden,false)
+const doc=Object.assign(new EventTarget(),{
+  createElement:()=>new Element(),getElementById:el,querySelectorAll:()=>[]
+})
+const events=new EventTarget()
+let callbacks,audio,utterance,search,rewriting,defer=false,continuous=false,listening=false
+let focused=[]
+const mic={
+  get continuous(){return continuous},
+  stop(){continuous=listening=false},
+  pause(){listening=false},
+  resume(){
+    if(!continuous)return
+    assert(!utterance&&!search&&!rewriting,'microphone reopens before the reply finishes')
+    listening=true
+  }
+}
+const box=createContext({
+  document:doc,addEventListener:events.addEventListener.bind(events),
+  requestAnimationFrame:fn=>fn(),
+  makeVoiceInput(options){callbacks=options;return mic},
+  makeNarration(options){
+    audio=options
+    return {prime(){},stop(){utterance=null},play(job){
+      assert(!listening&&!utterance)
+      utterance=job
+    }}
+  },
+  makeSearch:({waiting})=>({
+    prepare(){},cancel(){search=null;waiting('')},
+    run(text,loc,done){assert(!listening);search=done;waiting(text)}
+  }),
+  makeRewriter:()=>({
+    cancel(){rewriting=null},close(){},
+    attach(item){if(!defer)return false;assert(!listening);rewriting=item;return true}
+  }),
+  makeMap:()=>({focus(...args){focused=args},overview(){focused=[]},togglePins(){el('pins').hidden=!el('pins').hidden}})
+})
+box.window=box
+for(const name of ['points','dialogue','qwen/phrases','tour-stories','topic-questions','tour','conversation','app']){
+  runInContext(source(name+'.js'),box,{filename:name+'.js'})
+}
+const begin=()=>{callbacks.silence();continuous=true;callbacks.started()}
+const end=()=>{mic.stop();callbacks.silence()}
+function say(text){
+  assert(listening)
+  mic.pause()
+  callbacks.ask(text,123)
+}
+function finish(){
+  assert.equal(listening,false)
+  assert.equal(audio.continuous(),continuous)
+  utterance.playing('再生中')
+  assert(!listening)
+  utterance.done()
+  assert(!utterance)
+  assert.equal(listening,continuous)
+}
+const replay=()=>el('log').lastElementChild.querySelector('.replay').click()
+
+// The old one-shot path must never open the microphone on its own.
+callbacks.ask('誰が築いたの？',123)
+assert.equal(utterance.speechEnd,123)
+finish()
+assert(!continuous&&!listening)
+el('all').click()
+begin()
+assert.equal(continuous,true)
+finish()
+// Spoken requests recenter the actual map and restore hidden labels. Keeping
+// the old utterance text in the log must not prevent selection or ASR disambiguation.
+el('labels').click()
+assert(el('pins').hidden)
+callbacks.ask('十番を見せて。',123,'キュウバンヲミセテ')
+assert.deepEqual(focused,[8])
+assert(!el('pins').hidden)
+assert.equal(el('title').textContent,'西出構')
+assert.equal(el('log').children.at(-2).textContent,'十番を見せて。')
+finish()
+say('4番のガイドをお願いします')
+assert.deepEqual(focused,[3])
+assert.match(utterance.text,/大手門/)
+finish()
+say('4番と10番の違いは？')
+assert.deepEqual(focused.slice(0,2),[3,9])
+finish()
+say('4番')
+assert.deepEqual(focused,[3])
+finish()
+say('6番はどれくらい深い？')
+assert.deepEqual(focused,[5])
+assert.match(utterance.text,/10メートル/)
+finish()
+say('水はあったの？')
+assert.equal(el('title').textContent,'三日月堀')
+assert.match(utterance.text,/空堀/)
+finish()
+say('城の守り')
+assert.equal(utterance.speechEnd,123)
+finish()
+say('誰が築いたの？')
+const previous=utterance
+el('list').children[3].click()
+previous.done()
+assert(!listening&&utterance!==previous)
+finish()
+replay()
+assert(!listening)
+replay() // Stop this playback early, preserving the voice conversation.
+assert(listening&&!utterance)
+say('これはテスト用の未知の質問です')
+assert(search&&!listening&&!el('search-progress').hidden)
+el('stop-search').click()
+assert(!search&&listening)
+say('これはテスト用の未知の質問です')
+search([])
+finish()
+defer=true
+say('誰が築いたの？')
+const pending=rewriting
+rewriting=null
+pending.apply('武田勝頼です。')
+finish()
+defer=false
+el('sound').click()
+say('いつ築いたの？')
+assert(!utterance&&listening)
+el('sound').click()
+finish()
+
+// Late callbacks must neither reopen a stopped mic nor affect a new session.
+replay()
+const interrupted=utterance
+end()
+assert(!continuous&&!listening)
+begin()
+assert(listening&&!utterance)
+replay()
+interrupted.done()
+assert(!listening&&utterance)
+finish()
+for(const leave of [
+  ()=>el('input').focus(),()=>el('choose-voice').click(),()=>el('help').click(),
+  ()=>{doc.hidden=true;doc.dispatchEvent(new Event('visibilitychange'));doc.hidden=false},
+  ()=>events.dispatchEvent(new Event('pagehide')),()=>utterance.error('試験'),
+  ()=>utterance.controls(),()=>el('all').click()
+]){
+  if(!continuous)begin()
+  if(!utterance)replay()
+  const last=utterance
+  leave()
+  last.done()
+  assert(!continuous&&!listening,String(leave))
+}
+console.log('App conversation OK: one-shot, automatic turns, playback, search, rewrite, mute, restart, lifecycle')

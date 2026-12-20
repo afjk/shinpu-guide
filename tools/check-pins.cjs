@@ -1,0 +1,118 @@
+// Run from the project root. Exercise the real map and height field, stubbing only browser APIs.
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path')
+global.window=global
+for(const file of ['points','terrain'])require(path.resolve('dist',file+'.js'))
+const W=393,H=360,els={},frames=new Map(),selected=[]
+let frame=0,view,grid
+function node(){
+ const flags=new Set(),attrs={}
+ return {children:[],style:{setProperty(k,v){this[k]=v}},hidden:false,append(b){this.children.push(b)},replaceChildren(...items){this.children=items},
+  classList:{add:c=>flags.add(c),remove:c=>flags.delete(c),toggle:(c,v)=>v?flags.add(c):flags.delete(c),contains:c=>flags.has(c)},
+  setAttribute:(k,v)=>attrs[k]=String(v),getAttribute:k=>attrs[k],setPointerCapture(){},
+  getBoundingClientRect:()=>({left:7,top:54})}
+}
+const get=id=>els[id]??=node()
+Object.assign(global,{
+ document:{createElement:node,getElementById:get,addEventListener(){}},devicePixelRatio:3,
+ Image:class{async decode(){}},ResizeObserver:class{constructor(f){this.observe=f}},
+ fetch:async file=>({ok:true,arrayBuffer:()=>Uint8Array.from(fs.readFileSync('dist/'+file)).buffer}),
+ requestAnimationFrame:f=>{frames.set(++frame,f);return frame},cancelAnimationFrame:id=>frames.delete(id),
+ matchMedia:()=>({matches:true}),groundRenderer:()=> (t,v)=>{grid=t.grid;view={...v}}
+})
+function flush(){while(frames.size){const [id,f]=frames.entries().next().value;frames.delete(id);f(performance.now())}}
+const controls={'#north':[11,10,48,48],'.layers':[186,11,198,42],'#tools':[346,121,37,207],'.caption span:first-child':[8,330,225,25]}
+for(const [key,[x,y,width,height]] of Object.entries(controls)){
+ get(key).getBoundingClientRect=()=>({left:x,top:y,width,height,right:x+width,bottom:y+height})
+}
+const map=makeMap({clientWidth:W,clientHeight:H,querySelector:get,getBoundingClientRect:()=>({left:0,top:0})},i=>selected.push(i))
+const scene=get('scene'),layer=get('pins'),pins=layer.children,menu=get('nearby')
+function pointer(action,[x,y],id=1){
+ scene['onpointer'+action]({pointerId:id,pointerType:'touch',button:0,clientX:x+7,clientY:y+54})
+ flush()
+}
+function tap(at){pointer('down',at);pointer('up',at)}
+function pos(i){
+ const m=pins[i].style.transform.match(/^translate3d\(([^,]+)px,([^,]+)px,/)
+ return [+m[1],+m[2]]
+}
+function badge(i){
+ const [x,y]=pos(i)
+ return [x+parseFloat(pins[i].style['--dx']),y+parseFloat(pins[i].style['--dy'])]
+}
+let last
+function checkNumbers(){
+ const coords=pins.map((p,i)=>p.hidden?null:badge(i))
+ coords.forEach((xy,i)=>{
+   if(!xy)return
+   const [x,y]=xy
+   assert(pins[i].getAttribute('aria-label')===String(i+1)+' '+points[i].name)
+   assert(x>=11.99&&x<=W-11.99&&y>=11.99&&y<=H-11.99)
+   for(const [a,b,w,h] of Object.values(controls)){
+     assert(Math.hypot(Math.max(0,a-x,x-a-w),Math.max(0,b-y,y-b-h))>=11.5,'number under a control '+i)
+   }
+   for(let j=0;j<i;j++)if(coords[j]){
+     const [a,b]=coords[j]
+     assert(Math.hypot(x-a,y-b)>=23,'numbers overlap '+i+' '+j)
+   }
+   if(last?.[i]){
+     const [a,b]=last[i]
+     assert(Math.hypot(x-a,y-b)<9,'jump at '+i)
+   }
+ })
+ last=coords
+}
+// Check against the same world-to-screen convention as the vertex shader.
+function checkProjection(){
+ const {sin,cos,hypot}=Math,{yaw:a,tilt:b,zoom,x,z,h}=view,s=Math.min(W/1060,H/930)*zoom
+ anchors.forEach(([east,north],i)=>{
+  const X=east-x,Z=-north-z,Y=grid[north*801+east]-h
+  const u=W/2+s*(cos(a)*X-sin(a)*Z),v=H*.51+s*(sin(b)*(sin(a)*X+cos(a)*Z)-cos(b)*Y)
+  if(u<0||u>W||v<0||v>H)return
+  assert(!pins[i].hidden,'hidden pin '+i)
+  const [px,py]=pos(i)
+  assert(hypot(px-u,py-v)<.01,'shifted pin '+i)
+ })
+}
+setImmediate(()=>{
+ flush()
+ assert.equal(pins.length,14);assert.equal(grid.length,801*601)
+ pins.forEach((pin,i)=>assert.equal(pin.innerHTML,'<b>'+(i+1)+'</b><span>'+points[i].name+'</span>'))
+ const start=view.yaw
+ checkProjection();checkNumbers()
+ for(let pass=0;pass<3;pass++){
+  pointer('down',[40,130])
+  for(let step=1;step<=120;step++){
+   pointer('move',[40+step*Math.PI*2/(360*.008),130]);checkProjection();checkNumbers()
+  }
+  pointer('up',[40+Math.PI*2/(3*.008),130])
+ }
+ assert(Math.abs(start-view.yaw-2*Math.PI)<1e-8)
+ const [x,y]=pos(2)
+ pointer('down',[x,y]);pointer('move',[x+16,y]);pointer('move',[x,y]);pointer('up',[x,y])
+ pointer('down',[x,y]);pointer('down',[x+40,y],2);pointer('move',[x+60,y],2)
+ pointer('up',[x+60,y],2);pointer('up',[x,y]);assert(view.zoom>1)
+ assert.deepEqual(selected,[]);assert(menu.hidden)
+ map.overview();flush()
+ map.togglePins();tap(pos(2));assert.deepEqual(selected,[]);map.togglePins()
+ tap(pos(2));assert.deepEqual(selected,[2])
+ tap(badge(4).map((v,i)=>(v+badge(5)[i])/2))
+ assert(!menu.hidden);assert.deepEqual(selected,[2])
+ const names=menu.children.map(b=>b.textContent)
+ assert(names.includes('5 '+points[4].name)&&names.includes('6 '+points[5].name))
+ menu.children[names.indexOf('6 '+points[5].name)].onclick();assert(menu.hidden);assert.deepEqual(selected,[2,5])
+ map.focus(5);flush();assert(pins[5].classList.contains('current'));checkProjection()
+ assert(pins[5].classList.contains('below'),'label must clear the adjacent marker')
+ pointer('down',[60,160]);pointer('move',[260,160])
+ assert(layer.classList.contains('moving')&&pins[5].classList.contains('below'))
+ pointer('cancel',[260,160]);pointer('up',[260,160])
+ assert.deepEqual(selected,[2,5])
+ map.focus(0,1);flush()
+ checkProjection();assert(!pins[0].hidden&&!pins[1].hidden)
+ assert(pins[0].classList.contains('current')&&pins[1].classList.contains('other'))
+ map.overview();flush();checkProjection()
+ pins[8].onclick({detail:0});assert.deepEqual(selected,[2,5,8])
+ selected.length=0
+ pins.forEach((_,i)=>tap(badge(i)))
+ assert.deepEqual(selected,pins.map((_,i)=>i))
+ console.log('393×360, 14 visible numbers and tap targets, 360° projection, drag, pinch, visibility, taps, close pairs, comparison and keyboard OK')
+})

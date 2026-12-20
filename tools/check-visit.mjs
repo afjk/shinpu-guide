@@ -1,0 +1,123 @@
+// Exercise a visitor's side of a multi-turn visit. No network or model required.
+// Each pin's suggested replies should work even before a model has loaded.
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {Script,createContext} from 'node:vm'
+
+const scripts=['points','dialogue','qwen/phrases','tour-stories','topic-questions','tour','conversation'].map(name=>{
+  const filename='../dist/'+name+'.js'
+  return new Script(readFileSync(new URL(filename,import.meta.url),'utf8'),{filename})
+})
+function visit(pin=0){
+  const box=createContext({})
+  box.window=box
+  for(const script of scripts)script.runInContext(box)
+  assert.equal(box.points.length,14)
+  const tour=box.makeConversation({guide:box.guide,phrases:box.shinpuPhrases})
+  const first=pin?tour.select(pin-1):null
+  function ask(text){
+    const {reply}=tour.plan(text)
+    assert(reply,'Unexpected search for '+text)
+    assert(reply.text?.trim(),'Missing response for '+text)
+    assert.doesNotMatch(reply.text,/undefined|NaN|\[object Object\]/)
+    assert(Number.isInteger(reply.index)&&reply.index>=-1&&reply.index<14)
+    return reply
+  }
+  return {tour,first,ask}
+}
+
+const errors=[]
+function check(name,fn){
+  try{fn()}catch(error){errors.push(name+' — '+error.message)}
+}
+let buttons=0
+for(let pin=1;pin<=14;pin++){
+  const {first}=visit(pin)
+  assert.equal(first.index,pin-1)
+  assert(first.text.trim()&&first.suggestions.length>0)
+  assert.equal(new Set(first.suggestions).size,first.suggestions.length)
+  for(const choice of first.suggestions){
+    check(pin+' / '+choice,()=>{
+      assert(choice.trim())
+      const {ask}=visit(pin)
+      const response=ask(choice)
+      assert.doesNotMatch(response.text,/手元の資料で確認できません|どちらのお話ですか/)
+      if(choice==='もう一度')assert.equal(response.text,first.text)
+      else assert.notEqual(response.text,first.text)
+      buttons++
+    })
+  }
+}
+check('Point out the mound, then explain it',()=>{
+  const {first,ask}=visit(4)
+  assert.match(first.text,/半円|丸い/)
+  const pointer=ask('どこ？')
+  assert.deepEqual(Array.from(pointer.pair||[]).sort(),[3,4])
+  const answer=ask('見えた')
+  assert.match(answer.text,/丸馬出|左右/)
+  assert.equal(ask('もう一度').text,answer.text)
+})
+check('A specific question takes precedence over the guide’s prompt',()=>{
+  const {ask}=visit(4)
+  assert.match(ask('桝形って何？').text,/四角|土の壁/)
+})
+check('Stone dimensions, not enclosure dimensions',()=>{
+  const {ask}=visit(1)
+  assert.match(ask('何が見つかったの？').text,/石/)
+  const stone=ask('その石は大きい？')
+  assert.match(stone.text,/60センチ|六十センチ/)
+  assert.doesNotMatch(stone.text,/90メートル|150メートル/)
+  assert.equal(ask('もう一度').text,stone.text)
+})
+check('Duration follows the person being discussed',()=>{
+  const {ask}=visit()
+  assert.match(ask('家康は？').text,/家康|本陣/)
+  assert.doesNotMatch(ask('その人はどれくらい住んだの？').text,/70日|七十日|勝頼がここで/)
+})
+check('An emotional reaction should not trigger another question',()=>{
+  const {ask}=visit()
+  assert.match(ask('勝頼の最期は？').text,/自害|田野|3月11日/)
+  const response=ask('悲しいね')
+  assert.doesNotMatch(response.text,/手元の資料|確認できません|分かりません|[?？]|でしょうか。|ますか。/)
+})
+check('Moving to a new pin clears the previous question',()=>{
+  const {tour,ask}=visit(4)
+  tour.select(0)
+  assert.match(ask('何が見つかったの？').text,/石/)
+  tour.overview()
+  assert.equal(ask('誰が築いたの？').index,-1)
+})
+check('Hands-free greeting, history, explanation and change of subject',()=>{
+  const {tour,ask}=visit()
+  assert.match(tour.begin().text,/勝頼.*守り/)
+  assert.match(ask('かつよりの話！').text,/70日/)
+  assert.equal(tour.begin(),null)
+  assert.match(ask('なぜ？').text,/織田/)
+  assert.match(ask('その後の城は？').text,/家康/)
+  assert.match(ask('勝頼がいた頃は？').text,/70日/)
+})
+check('Hands-free short replies, pointing and redirection',()=>{
+  const {tour,ask}=visit()
+  tour.begin()
+  assert.match(ask('まもり').text,/大手門/)
+  assert.match(ask('どこ？').text,/5番/)
+  assert.match(ask('うん、見えた').text,/丸馬出/)
+  assert.match(ask('ここから富士山見える？').text,/富士山/)
+  assert.match(ask('反対側には？').text,/八ヶ岳/)
+})
+check('Opt out of prompts and start over',()=>{
+  const {tour,ask}=visit(4)
+  ask('説明だけ')
+  tour.overview()
+  assert.equal(tour.begin(),null)
+  assert.doesNotMatch(tour.select(3).text,/見えますか/)
+  assert.match(ask('質問して').text,/守り/)
+})
+check('Factual response to a new question while waiting for a guess',()=>{
+  const {ask}=visit()
+  assert.match(ask('誰が作ったの？').text,/だと思いますか/)
+  assert.match(ask('じゃあ何年くらい住んだ？').text,/70日/)
+  assert.match(ask('どうしてそんなに短いの？').text,/織田/)
+})
+assert.deepEqual(errors,[])
+console.log('14 pins, '+buttons+' initial choices, pointing, direct questions, references, replay, emotion and reset OK')
