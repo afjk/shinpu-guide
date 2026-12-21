@@ -62,7 +62,7 @@ function visit(search='',onLine=true){
   })
   const events=new EventTarget()
   const ui={
-    reads:0,watches:[],active:new Set(),visits:[],busy:false,primes:0,dot:null,
+    reads:0,watches:[],active:new Set(),visits:[],briefs:[],busy:false,primes:0,dot:null,
     advance,el,timers,
     click(key){el('walk-'+key).click()},
     select(key,value){
@@ -115,7 +115,8 @@ function visit(search='',onLine=true){
   ui.courses=env.shinpuTrails
   ui.guide=env.makeFieldGuide({
     map,busy:()=>ui.busy,prime(){ui.primes++},stopAudio(){},
-    arrive(index){assert(!ui.busy,'Interrupted audio');ui.visits.push(index)}
+    announce(info){assert(!ui.busy);ui.briefs.push(info)},
+    arrive(index,info){assert(!ui.busy,'Interrupted audio');ui.visits.push(index);if(info)ui.briefs.push(info)}
   })
   const trial=new URLSearchParams(search).get('gps')==='sim'
   assert.equal(el('walk').open,trial)
@@ -314,7 +315,7 @@ for(let pin=1;pin<=15;pin++){
 {
   const v=visit('?gps=sim')
   assert.equal(v.timers.size,0)
-  assert.equal(v.el('walk-stop').children.length,15)
+  assert.equal(v.el('walk-stop').children.filter(o=>+o.value>=0).length,15)
   v.el('walk-auto').checked=true
   v.click('start')
   v.advance(10000)
@@ -695,3 +696,77 @@ for(const [name,stops,finish] of [
   v.click('end')
 }
 console.log('GPS field guide OK: all three routes, opt-in trial, 10/30 m stops, nearby choices, dwell, speech, off-site map, directions, live retry and cleanup')
+
+// No location lookup outside the field session. A question must use the
+// latest reliable fix, not the last stop, and consume only that automatic visit.
+{
+  const v=visit()
+  assert.equal(v.guide.here(),null)
+  assert.equal(v.reads,0)
+  v.click('live')
+  assert.match(v.guide.here().text,/確認できません/)
+  const w=v.watches[0]
+  w.ok(v.position(470,395))
+  assert.equal(v.guide.here().index,10)
+  v.advance(5300)
+  assert.deepEqual(v.visits,[])
+  assert.equal(v.guide.here().index,10,'manual repeat after explicit question')
+  w.ok(v.position(572,82))
+  assert.match(v.guide.here().text,/5番.*6番.*どちら|6番.*5番.*どちら/)
+  w.ok(v.position(570,95,30))
+  assert.match(v.guide.here().text,/絞り込めません/)
+  w.ok(v.fix(5))
+  assert.equal(v.guide.here().index,5,'a manual-only pin can answer here')
+  v.advance(12250)
+  assert.match(v.guide.here().text,/絞り込めません/)
+  w.ok(v.position(750,30))
+  assert.match(v.guide.here().text,/登録された見どころがありません/)
+  v.click('pause')
+  assert.match(v.guide.here().text,/確認できません/)
+  v.click('end')
+  assert.equal(v.guide.here(),null)
+}
+for(const [id,match] of [['stairs',/赤い鳥居.*石段.*乙女坂.*後/],['north',/散策路.*大手門.*別/]]){
+  const v=visit('?gps=sim&entry='+id)
+  assert.equal(v.el('walk-options').children.length,15)
+  assert(v.el('walk-offset').disabled)
+  v.click('start')
+  v.advance(4750)
+  assert.equal(v.briefs.length,0)
+  v.busy=true
+  v.advance(5000)
+  assert.equal(v.briefs.length,0)
+  v.busy=false
+  v.advance(250)
+  assert.equal(v.briefs.length,1)
+  assert.match(v.briefs[0].text,match)
+  assert.match(v.guide.here().text,match)
+  assert.doesNotMatch(v.briefs[0].text,/段差なし|階段なし|車いす|通行可/)
+  v.click('pause');v.click('pause')
+  v.advance(10000)
+  assert.equal(v.briefs.length,1)
+  assert.equal(v.reads,0)
+  v.click('end')
+}
+{
+  const v=visit()
+  v.click('live')
+  const w=v.watches[0]
+  w.ok(v.position(581,412,30))
+  v.advance(5500)
+  assert(!v.briefs.length)
+  v.busy=true
+  w.ok(v.position(581,412))
+  v.advance(5500)
+  w.ok(v.position(470,395))
+  v.busy=false
+  v.advance(5500)
+  assert(!v.briefs.length,'discard pending arrivals after walking away')
+  assert.deepEqual(v.visits,[10])
+  w.ok(v.position(581,412))
+  v.advance(5500)
+  assert.equal(v.briefs.length,1)
+  assert.match(v.briefs[0].text,/乙女坂/)
+  v.click('end')
+}
+console.log('Entrance previews, unnumbered prompts, precise, stale, ambiguous and changing locations OK')

@@ -19,12 +19,14 @@ const paths={
 }
 const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[k]+'"/></svg>'
 document.querySelectorAll('[data-icon]').forEach(e=>e.innerHTML=icon(e.dataset.icon))
-let active=-1,auto=true,voice=null
+let active=-1,auto=true,voice=null,lastPlayback=null
 const note=t=>$('note').textContent=t
 const player=$('player'), testButton=$('test-audio')
 const voiceTest='新府城跡へようこそ。気になる場所を選んでください。'
+const audioState=()=>({...narration.snapshot(),mic:voiceInput.active,continuous:voiceInput.continuous,auto,hidden:document.hidden})
+const trace=window.makeAudioLog?.(audioState)
 const narration=makeNarration({
- player,status:$('engine-status'),continuous:()=>voiceInput.continuous,
+ player,status:$('engine-status'),continuous:()=>voiceInput.continuous,trace,
  timing(ms,total){
    $('tts-delay').textContent='再生まで 約'+ms+' ms'
    if(total!=null){
@@ -65,7 +67,9 @@ function picker(open,stopTest=true){
 }
 $('choose-voice').onclick=()=>picker($('voice-panel').hidden)
 $('close-voices').onclick=()=>{picker(false);$('choose-voice').focus()}
-document.addEventListener('click',e=>{if(!$('voice-panel').hidden&&!$('voices').contains(e.target))picker(false)})
+document.addEventListener('click',e=>{
+ if(!$('voice-panel').hidden&&!$('voices').contains(e.target)&&!$('feedback').contains(e.target)&&!$('audio-report').contains(e.target))picker(false)
+})
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('voice-panel').hidden)$('close-voices').click()})
 function choose(speaker,style){
  narrator=speaker
@@ -114,7 +118,7 @@ function speak(text,button,speechEnd,cue){
  const same=voice?.button===button
  voiceInput.pause();silence()
  if(same)return voiceInput.resume()
- const item=voice={button}
+ const item=lastPlayback=voice={button,text}
  $('tts-delay').textContent=''
  playback(button,'loading')
  narration.play({
@@ -135,9 +139,21 @@ function speak(text,button,speechEnd,cue){
 }
 playback(testButton,false)
 testButton.onclick=()=>speak(example(),testButton)
+function recoverAudio(){
+ trace?.('recover',audioState())
+ const text=lastPlayback?.text||example()
+ const button=lastPlayback?.button||(!$('chat').hidden&&currentEntry)||testButton
+ const fromVisit=voice&&voice===fieldVoice
+ silence()
+ narration.reset()
+ speak(text,button)
+ if(fromVisit)fieldVoice=voice
+}
+$('recover-audio').onclick=$('recover-now').onclick=recoverAudio
 $('close-player').onclick=silence
 $('sound').onclick=()=>{
  auto=!auto;$('sound').setAttribute('aria-pressed',auto)
+ trace?.('sound',{auto})
  $('sound').innerHTML=icon(auto?'audio':'mute')+'<span>音声'+(auto?'オン':'オフ')+'</span>'
  if(!auto){silence();voiceInput.resume()}
  else if(!voice){
@@ -160,7 +176,7 @@ $('pan').onclick=()=>{let p=map.pan();$('pan').setAttribute('aria-pressed',p);$(
 $('plus').onclick=()=>map.zoom(1.22);$('minus').onclick=()=>map.zoom(1/1.22)
 $('help').onclick=()=>{stopListening();silence();$('info').showModal()}
 $('focus').onclick=()=>active<0?map.reset():map.focus(active)
-$('all').onclick=()=>{talk.overview();active=-1;stopListening();silence();note('');$('cover').hidden=false;$('chat').hidden=true;map.overview()}
+$('all').onclick=()=>{talk.overview();active=-1;stopListening();silence();lastPlayback=null;note('');$('cover').hidden=false;$('chat').hidden=true;map.overview()}
 const sources=new Map()
 points.forEach((p,i)=>{
  const b=document.createElement('button')
@@ -173,6 +189,28 @@ points.forEach((p,i)=>{
 for(let [url,names] of sources){const a=document.createElement('a');a.textContent=names.join('・')+'の資料';a.target='_blank';a.rel='noopener';a.href=url;$('sources').append(a)}
 function entry(text,user){
  const e=document.createElement('div');e.className='entry'+(user?' user':'');e.textContent=text;$('log').append(e);return e
+}
+// A passing landmark is an aside. Keep the previous topic, its follow-up
+// buttons, the selected pin and the camera intact for the next turn.
+function announce({title='現在地',text},question,speechEnd){
+ voiceInput.pause();silence()
+ if($('chat').hidden){
+   $('cover').hidden=true;$('chat').hidden=false
+   $('title').textContent='現地ガイド';$('kana').textContent=''
+   $('suggest').replaceChildren()
+ }
+ if(question)entry(question,true)
+ const e=entry(text),line=document.createElement('div'),button=document.createElement('button')
+ const heading=document.createElement('strong')
+ heading.textContent=title
+ line.className='playback';line.append(heading);line.append(button);e.prepend(line)
+ button.className='replay'
+ button.onclick=()=>speak(text,button)
+ playback(button,false)
+ requestAnimationFrame(()=>{$('log').scrollTop=$('log').scrollHeight})
+ if(auto)speak(text,button,speechEnd)
+ else{lastPlayback={text,button};voiceInput.resume()}
+ if(!question)fieldVoice=voice
 }
 function respond(answer,question,speechEnd){
  const {index,text,suggestions,pair,view,source,prompt,contextual,replay}=answer
@@ -196,6 +234,7 @@ function respond(answer,question,speechEnd){
  const body=e.lastChild,heading=line.querySelector('strong')
  let spoken=text
  currentEntry=button
+ lastPlayback={text,button}
  button.onclick=()=>{
    // Replaying a past answer must not hijack the current conversation's map.
    const replayCue=!answer.trail&&button===currentEntry&&voice?.button!==button&&!$('chat').hidden?
@@ -213,6 +252,7 @@ function respond(answer,question,speechEnd){
      result+=prompt||''
      talk.setSpoken(answer,result)
      spoken=lastAnswer=result
+     lastPlayback={text:result,button}
      body.textContent=result
      heading.textContent='AIの言い換え'
      scroll()
@@ -226,6 +266,17 @@ function selectPoint(i){if($('pins').hidden)$('labels').click();respond(talk.sel
 function ask(text,speechEnd,kana){
  text=text.trim()
  if(!text)return
+ const here=s=>/^(?:いま|今)?(?:ここ|此処|この場所|現在地|げんざいち|今いる場所|いまいるばしょ)(?:は|わ|って|のこと|について|を)?(?:どこ|何|なに|なん|どんな場所|どんなところ|何の場所|どのへん|教えて|案内して|説明して)?(?:なの|か|ですか|なんですか|かな|ください|なのかな)?$/.test(
+   s.normalize('NFKC').replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96)).replace(/[\p{P}\p{Z}\s]/gu,''))
+ if(here(text)||(kana&&here(kana))){
+   const local=field.here()
+   if(local){
+     if(local.index==null)return announce(local,text,speechEnd)
+     const answer=talk.select(local.index)
+     const prefix='今は'+points[local.index].name+'の近くです。'
+     return respond({...answer,text:prefix+answer.text,targeted:true,contextual:true},text,speechEnd)
+   }
+ }
  const plan=talk.plan(text,kana)
  if(plan.reply)return respond(plan.reply,text,speechEnd)
  voiceInput.pause();silence()
@@ -238,26 +289,39 @@ $('input').oninput=()=>{
 }
 $('question').onsubmit=e=>{e.preventDefault();let text=$('input').value;$('input').value='';$('send').disabled=true;$('input').blur();ask(text)}
 const voiceInput=makeVoiceInput({
- ask,silence,note,prime:()=>{if(auto)narration.prime()},prepareSearch:search.prepare,
+ ask,silence,note,prime:()=>{if(auto)narration.prime()},prepareSearch:search.prepare,trace,
  started(){
    const first=talk.begin()
    if(first)respond(first)
    else voiceInput.resume()
  }
 })
-// Automatic visits must yield to a question, an active microphone or a
-// pending rewrite. Only the narration started by this visit belongs to it.
+// Yield during speech, ASR, synthesis and manual operations. The mic can
+// lend a quiet window to a short visit without ending the conversation.
 let fieldVoice=null
 const field=makeFieldGuide({
  map,
- busy:()=>!!(voice||voiceInput.active||rewrite.busy||!$('search-progress').hidden||
+ busy:()=>!!(voice||(voiceInput.active&&!voiceInput.canAnnounce)||rewrite.busy||!$('search-progress').hidden||
    document.activeElement===$('input')||$('input').value.trim()||
    !$('voice-panel').hidden||document.querySelector('dialog[open]')),
  prime:()=>{if(auto)narration.prime()},
- arrive(index){selectPoint(index);fieldVoice=voice},
- stopAudio(){if(fieldVoice&&voice===fieldVoice)silence();fieldVoice=null}
+ announce,
+ arrive(index,info){
+   if(info)return announce(info)
+   if(voiceInput.continuous){
+     const p=points[index]
+     announce({title:'現地ガイド　'+p.name,text:p.name+'の近くです。'+p.intro.split('。')[0]+'。'})
+   }else{selectPoint(index);fieldVoice=voice}
+ },
+ stopAudio(){
+   if(fieldVoice&&voice===fieldVoice){silence();voiceInput.resume()}
+   fieldVoice=null
+ }
 })
 $('input').addEventListener('focus',()=>{if(voiceInput.continuous){stopListening();silence()}})
-document.addEventListener('visibilitychange',()=>{if(document.hidden){stopListening();silence()}})
+document.addEventListener('visibilitychange',()=>{
+ trace?.(document.hidden?'hidden':'visible',audioState())
+ if(document.hidden){stopListening();silence()}
+})
 
-window.addEventListener('pagehide',()=>{stopListening();silence();rewrite.close()})
+window.addEventListener('pagehide',()=>{trace?.('pagehide',audioState());stopListening();silence();rewrite.close()})

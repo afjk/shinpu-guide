@@ -33,7 +33,7 @@ const doc=Object.assign(new EventTarget(),{
 })
 const events=new EventTarget()
 let field,callbacks,audio,utterance,search,rewriting,defer=false,continuous=false,listening=false
-let focused=[]
+let focused=[],locationAnswer=null,resets=0
 const mic={
   get continuous(){return continuous},
   get active(){return continuous||listening},
@@ -48,11 +48,11 @@ const mic={
 const box=createContext({
   document:doc,addEventListener:events.addEventListener.bind(events),
   requestAnimationFrame:fn=>fn(),
-  makeFieldGuide(options){field=options;return {reset(){},mark(i){assert(i>=0)}}},
+  makeFieldGuide(options){field=options;return {reset(){},mark(i){assert(i>=0)},here(){return locationAnswer}}},
   makeVoiceInput(options){callbacks=options;return mic},
   makeNarration(options){
     audio=options
-    return {prime(){},stop(){utterance=null},play(job){
+    return {prime(){},reset(){resets++;utterance=null},stop(){utterance=null},play(job){
       assert(!listening&&!utterance)
       utterance=job
     }}
@@ -140,10 +140,53 @@ say('6番はどれくらい深い？')
 assert.deepEqual(focused,[5])
 assert.match(utterance.text,/10メートル/)
 finish()
+// Quiet moments allow a visit without switching away from the moat question.
+mic.canAnnounce=true
+assert(!field.busy())
+const suggestions=[...el('suggest').children]
+field.arrive(10)
+assert(!listening&&field.busy())
+assert.match(utterance.text,/藤武神社/)
+assert.deepEqual(focused,[5])
+assert.deepEqual(el('suggest').children,suggestions)
+const interruptedVisit=utterance
+el('recover-now').click()
+assert.equal(resets,1)
+assert.equal(utterance.text,interruptedVisit.text)
+interruptedVisit.done()
+assert(!listening)
+finish()
+field.announce({title:'入口',text:'赤い鳥居です。'})
+assert(!listening)
+field.stopAudio()
+assert(listening&&continuous)
+mic.canAnnounce=false
 say('水はあったの？')
 assert.equal(el('title').textContent,'三日月堀')
 assert.match(utterance.text,/空堀/)
 finish()
+locationAnswer={index:10}
+say('ここは？')
+assert.match(utterance.text,/藤武神社の近く/)
+assert.deepEqual(focused,[10])
+assert.equal(utterance.speechEnd,123)
+finish()
+locationAnswer={text:'5番と6番、どちらを聞きますか？'}
+say('ここはどこですか')
+assert.match(utterance.text,/どちら/)
+assert.deepEqual(focused,[10])
+finish()
+say('6番')
+assert.deepEqual(focused,[5])
+finish()
+locationAnswer={text:'今は位置を絞り込めません。'}
+callbacks.ask('個々は',123,'ココワ')
+assert.match(utterance.text,/位置を絞り込めません/)
+finish()
+say('ここをもっと詳しく')
+assert.doesNotMatch(utterance.text,/位置を絞り込めません/)
+finish()
+locationAnswer=null
 say('城の守り')
 assert.equal(utterance.speechEnd,123)
 finish()

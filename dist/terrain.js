@@ -48,8 +48,12 @@ window.makeMap=function(el,onSelect){
  marker.id='location-marker'
  marker.hidden=true
  marker.setAttribute('aria-hidden','true')
+ const cone=document.createElement('div')
+ cone.id='location-heading'
+ cone.hidden=true
+ marker.append(cone)
  scene.append(marker)
- let fix=null,dot=null,pendingTrip=null,locationPick=null
+ let fix=null,dot=null,pendingTrip=null,locationPick=null,heading=null
  const inBounds=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.north)&&
    p.x>=0&&p.x<=800&&p.north>=0&&p.north<=600
  function ground({x,north}){
@@ -145,6 +149,15 @@ window.makeMap=function(el,onSelect){
    // Moving on an otherwise stationary map does not require a new WebGL render.
    if(!frame&&terrain&&W&&H)renderMarkers()
  }
+ // Use the same projection as project(), for a unit vector in the horizontal
+ // plane. Sensor updates rotate only this overlay; they never redraw the terrain.
+ function setHeading(degrees){
+   heading=Number.isFinite(degrees)?degrees:null
+   cone.hidden=heading===null
+   if(cone.hidden)return
+   const a=heading*PI/180+view.yaw
+   cone.style.transform='rotate('+Math.atan2(sin(a),cos(a)*sin(view.tilt))+'rad)'
+ }
  function placeLocation(){
    dot=null
    if(!fix)return
@@ -153,17 +166,27 @@ window.makeMap=function(el,onSelect){
    if(marker.hidden)return
    dot={x,y}
    marker.style.transform='translate3d('+x+'px,'+y+'px,0)'
+   if(heading!==null)setHeading(heading)
    // Project the horizontal accuracy circle in the orthographic map.
    const size=2*fix.accuracy*S
    const diameter=Number.isFinite(size)&&size>0&&size<4*max(W,H)?size:0
    marker.style.width=diameter+'px'
    marker.style.height=diameter*sin(view.tilt)+'px'
  }
- function frameTrip(from,to,via,overview=false){
+ function frameTrip(from,to,via,overview=false,local=false){
    if(!inBounds(from)||!inBounds(to))return
    clearStudy()
-   if(!terrain||!W||!H){pendingTrip=[{...from},{...to},via,overview];return}
+   if(!terrain||!W||!H){pendingTrip=[{...from},{...to},via,overview,local];return}
    pendingTrip=null
+   if(local){
+     // Frame roughly 110 m on the short side so nearby junctions are legible.
+     // Keep the visitor's chosen compass rotation, but look down over the slope.
+     const {x,y,z}=ground(to)
+     const zoom=clamp(min(W,H)/110/min(W/1060,H/930),.62,14)
+     dismiss();preview(-1)
+     move({...view,x,h:y,z,zoom,tilt:1.37})
+     return
+   }
    // Curved legs and a round trip need bounds over the entire path.
    if(via?.length){
      const route=via.map(ground),mid=key=>(min(...route.map(p=>p[key]))+max(...route.map(p=>p[key])))/2
@@ -309,14 +332,14 @@ window.makeMap=function(el,onSelect){
  let margins=[]
  function measureControls(){
    const viewport=el.getBoundingClientRect()
-   margins=['#north','.layers','#tools','.caption span:first-child','#map-options'].map(selector=>{
-     const box=el.querySelector(selector).getBoundingClientRect()
-     return box.width?{left:box.left-viewport.left-15,right:box.right-viewport.left+15,
+   margins=['#north','.layers','#tools','.caption span:first-child','#map-options','#site-tools'].map(selector=>{
+     const box=el.querySelector(selector)?.getBoundingClientRect()
+     return box?.width?{left:box.left-viewport.left-15,right:box.right-viewport.left+15,
        top:box.top-viewport.top-15,bottom:box.bottom-viewport.top+15}:null
    })
  }
  function contain(p){
-   const [north,layers,tools,credit,trailSwitch]=margins
+   const [north,layers,tools,credit,trailSwitch,site]=margins
    let top=12,right=W-12,bottom=H-12
    if(north)top=max(top,north.bottom-max(0,p.nx-north.right))
    if(layers)top=max(top,layers.bottom-max(0,layers.left-p.nx))
@@ -324,7 +347,8 @@ window.makeMap=function(el,onSelect){
    if(trailSwitch)bottom=min(bottom,trailSwitch.top+max(0,p.nx-trailSwitch.right))
    p.ny=clamp(p.ny,min(top,H*.4),max(bottom,H*.6))
    if(tools)right=min(right,tools.left+max(0,tools.top-p.ny))
-   p.nx=clamp(p.nx,12,right)
+   const left=site?max(12,site.right-max(0,site.top-p.ny,p.ny-site.bottom)):12
+   p.nx=clamp(p.nx,left,right)
  }
  function placeNumbers(){
    // Carry each badge's local offset with its anchor. Relax it towards zero,
@@ -391,12 +415,13 @@ window.makeMap=function(el,onSelect){
      let below=other>=0?(pins[selected].ny>pins[other].ny)===(i===selected):p.btn.classList.contains('below')
      function blocked(lower){
        const cy=p.ny+(lower?36:-36)
-       const [,layers,tools,credit,trailSwitch]=margins
+       const [,layers,tools,credit,trailSwitch,site]=margins
        if(cy<18||cy>H-18)return true
        if(layers&&cy<layers.bottom&&p.nx+half>layers.left)return true
        if(credit&&cy>credit.top&&p.nx-half<credit.right)return true
        if(trailSwitch&&cy>=trailSwitch.top&&p.nx-half<trailSwitch.right)return true
        if(tools&&cy>=tools.top&&p.nx+half>tools.left)return true
+       if(site&&cy>=site.top&&cy<=site.bottom&&p.nx-half<site.right)return true
        if(dot&&Math.abs(dot.x-p.nx)<half&&Math.abs(dot.y-cy)<26)return true
        return pins.some(q=>q!==p&&!q.btn.hidden&&Math.abs(q.nx-p.nx)<half&&Math.abs(q.ny-cy)<29)
      }
@@ -616,8 +641,9 @@ window.makeMap=function(el,onSelect){
  const zoom=k=>{takeControl();preview(-1);dismiss();view.zoom=clamp(view.zoom*k,.62,14);update(true)}
  scene.onwheel=e=>{e.preventDefault();zoom(exp(-e.deltaY*.0015))}
  function reset(){clearStudy();pendingTrip=null;pins[other]?.btn.classList.remove('below');other=-1;preview(-1);dismiss();move(init())}
- return {focus,present,preview,reset,zoom,setLocation,frameTrip,pickLocation,setTrail,
-   centerLocation(){if(fix)frameTrip(fix,fix)},
+ return {focus,present,preview,reset,zoom,setLocation,setHeading,frameTrip,pickLocation,setTrail,
+   refreshControls(){measureControls();update()},
+   centerLocation(){if(fix)frameTrip(fix,fix,null,false,true)},
    overview(){selected=-1;reset()},
    togglePins(){preview(-1);dismiss();layer.hidden=!layer.hidden},
    north(){takeControl();move({...view,yaw:Math.round(view.yaw/(2*PI))*2*PI})},

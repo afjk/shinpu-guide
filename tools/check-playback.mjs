@@ -4,7 +4,13 @@ import vm from 'node:vm'
 import {readFileSync} from 'node:fs'
 const js=readFileSync(new URL('../dist/narration.js',import.meta.url),'utf8')
 let worker,context,lastBlob,revoked
-const posts=[],sources=[],events=[]
+const posts=[],sources=[],events=[],traces=[]
+const watches=new Set()
+let time=0
+function tick(ms){
+  time+=ms
+  for(const watch of [...watches])watch()
+}
 class Worker {
   constructor(){worker=this}
   emit(data){this.onmessage({data})}
@@ -24,17 +30,22 @@ class AudioContext {
   constructor(){context=this}
   createBuffer(ch,n,sr){return {duration:n/sr,copyToChannel(a){assert.equal(n,a.length)}}}
   createBufferSource(){return new Source()}
-  resume(){return this.state==='suspended'?Promise.reject(Error('locked')):Promise.resolve()}
+  resumes=0
+  resume(){this.resumes++;return this.state==='suspended'?Promise.reject(Error('locked')):Promise.resolve()}
+  close(){this.state='closed';return Promise.resolve()}
 }
 const urls={createObjectURL(b){lastBlob=b;return 'blob:test'},revokeObjectURL(url){revoked=url}}
 const status={},player={pause(){},load(){},removeAttribute(){}}
-const env=vm.createContext({navigator:{audioSession:{type:'auto'}},performance,Worker,
+const env=vm.createContext({navigator:{audioSession:{type:'auto'}},performance:{now:()=>time},Worker,
+  setInterval(fn,ms){assert(ms>=250);watches.add(fn);return fn},clearInterval(fn){watches.delete(fn)},
   Float32Array,URL:urls,AudioContext,Blob,setTimeout,clearTimeout})
 env.window=env
 vm.runInContext(js,env)
-const app=env.makeNarration({player,status,timing:(ms,total)=>events.push({ms,total})})
+const app=env.makeNarration({player,status,timing:(ms,total)=>events.push({ms,total}),
+  trace:(event,fields)=>traces.push({event,...fields})})
+const traced=(event,id)=>traces.some(t=>t.event===event&&t.id===id)
 const start=(text='本丸です。',cue)=>{
-  app.play({text,cue,voice:'mio',tone:'standard',speechEnd:performance.now()-1050,
+  app.play({text,cue,voice:'mio',tone:'standard',speechEnd:time-1050,
     done:()=>{events.push('done');app.stop()},playing:()=>events.push('playing'),
     controls:()=>events.push('manual'),error:()=>{events.push('error');app.stop()}})
   return posts.at(-1).id
@@ -170,5 +181,133 @@ try{
   assert.deepEqual(cues,[[a+b,0]])
   utterance.onend()
   assert.equal(timers.size,0)
-  console.log('Streaming schedule, timing, stop, retry and playback cues for Web Audio, WAV and local speech OK')
+  assert.equal(watches.size,0)
+
+  // Stalled output despite a running context. Retry once, then offer a
+  // local player. The old clock must never interrupt the next request.
+  context.state='running'
+  const frozen=start('private question')
+  packet(frozen,true,'private sentence')
+  const before=context.resumes, staleEnded=sources.at(-1).onended
+  const [staleInterval]=watches
+  assert.equal(watches.size,1)
+  assert.equal(app.snapshot().nodes,1)
+  assert.equal(app.snapshot().ctx,'running')
+  tick(1500);tick(1000)
+  assert.equal(context.resumes,before+1)
+  assert(traced('clock-stalled',frozen))
+  assert.equal(events.at(-1),'playing')
+  tick(500)
+  assert(traced('clock-timeout',frozen))
+  assert.equal(events.at(-1),'manual')
+  assert.equal(context.state,'closed')
+  assert.equal(watches.size,0)
+  assert(sources.at(-1).stopped)
+  staleEnded()
+  assert.equal(events.at(-1),'manual')
+  player.onplaying()
+  player.onended()
+  assert.equal(events.at(-1),'done')
+
+  // A temporary interruption that recovers must not trigger another replay.
+  const recovered=start()
+  packet(recovered,true)
+  staleInterval()
+  context.state='interrupted'
+  context.onstatechange()
+  tick(1500)
+  context.state='running'
+  context.currentTime+=.1
+  tick(500)
+  assert(traced('clock-advanced',recovered))
+  context.currentTime+=.5
+  tick(1500)
+  assert(!traced('clock-timeout',recovered))
+  assert.equal(events.at(-1),'playing')
+  sources.at(-1).onended()
+  assert.equal(watches.size,0)
+
+  const missing=start()
+  packet(missing,true)
+  context.currentTime+=3
+  tick(3000)
+  assert(traced('ended-missing',missing))
+  assert.equal(events.at(-1),'done')
+  assert.equal(watches.size,0)
+
+  // Worker silence and invalid samples must not count as successful playback.
+  const silent=start()
+  packet(silent,true,a,24000)
+  assert(traced('pcm-silent',silent))
+  assert(traced('fallback',silent))
+  assert.equal(watches.size,0)
+  utterance.onstart()
+  utterance.onend()
+  const invalid=start()
+  worker.emit({type:'audio',id:invalid,pcm:new Float32Array([NaN]),rate:24000,last:true})
+  assert(traced('pcm-invalid',invalid))
+  utterance.onerror({message:'private error'})
+  assert.equal(events.at(-1),'error')
+
+  const interruptedJob=start()
+  packet(interruptedJob,false)
+  const oldContext=context, staleState=context.onstatechange
+  app.reset()
+  assert.equal(oldContext.state,'closed')
+  assert.equal(app.snapshot().ctx,'none')
+  assert.equal(watches.size,0)
+  assert.equal(timers.size,0)
+  const replay=start()
+  assert.notEqual(oldContext,context)
+  const traceSize=traces.length
+  staleState()
+  packet(interruptedJob,true)
+  assert.equal(traces.length,traceSize)
+  packet(replay,true)
+  assert.equal(events.at(-1),'playing')
+  assert.equal(app.snapshot().chunks,1)
+  sources.at(-1).onended()
+  assert.equal(watches.size,0)
+
+  // A delayed resume and previous-job timers must not switch the new job
+  // into manual mode or terminate a shared, healthy synthesis worker.
+  let resolveResume
+  const pending=new Promise(resolve=>{resolveResume=resolve})
+  context.state='suspended'
+  context.resume=()=>pending
+  const pendingJob=start()
+  const [lateTimeout]=timers.keys()
+  packet(pendingJob,true)
+  const [lateManual]=timers.keys()
+  app.reset()
+  assert.equal(timers.size,0)
+  const fresh=start()
+  packet(fresh,true)
+  lateTimeout();lateManual();resolveResume()
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(app.snapshot().id,fresh)
+  assert.equal(app.snapshot().manual,false)
+  assert.equal(app.snapshot().nodes,1)
+  assert(!worker.dead)
+  sources.at(-1).onended()
+
+  // While waiting for the rest of a stalled stream, preserve its buffers
+  // so the manual player offers the whole answer once, from the beginning.
+  const stream=start()
+  packet(stream,false)
+  tick(1500);tick(1500)
+  assert.equal(watches.size,0)
+  assert.equal(app.snapshot().manual,true)
+  assert.equal(app.snapshot().complete,false)
+  assert(!traced('manual',stream))
+  packet(stream,true)
+  assert.equal(events.at(-1),'manual')
+  assert.equal(lastBlob.size,44+2*2*24000)
+  player.onplaying()
+  player.onended()
+  assert.equal(timers.size,0)
+  assert(traces.some(t=>t.event==='pcm'&&t.peak>0&&t.samples===24000))
+  assert(!JSON.stringify(traces).includes('private'))
+  assert(traces.every(t=>Object.values(t).every(v=>['string','number','boolean'].includes(typeof v))))
+  console.log('Streaming, timing, cues, clock recovery, reset, PCM validation and local fallback OK')
 }finally{app.stop()}

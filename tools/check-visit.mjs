@@ -165,6 +165,7 @@ check('Factual response to a new question while waiting for a guess',()=>{
 })
 check('Listening from the path does not require visiting a marker',()=>{
   const {ask}=visit(6)
+  assert.match(ask('乙女坂は車椅子でも通れますか？').text,/乙女坂.*確認できていません/)
   for(const q of ['ピンまで行く必要がある？','5番の場所に行かないとだめ？','現地にいかなくても案内が聞ける？']){
     const r=ask(q)
     assert.match(r.text,/ピンまで行く必要はありません.*番号/)

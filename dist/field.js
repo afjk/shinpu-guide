@@ -1,9 +1,10 @@
 // A position has one source at a time. The simulator supplies geographic
 // coordinates to the same conversion and arrival detector as watchPosition.
-window.makeFieldGuide=function({map,busy,arrive,prime,stopAudio}){
+window.makeFieldGuide=function({map,busy,arrive,announce,prime,stopAudio}){
   const el=id=>document.getElementById(id)
   const modal=el('walk'), bar=el('walk-bar'), state=el('walk-state')
   const params=new URLSearchParams(location.search)
+  const siteView=window.makeSiteView?.(map)
   const simulation=params.get('gps')==='sim'
   const away=el('walk-away')
   const accessMap=el('walk-away-map')
@@ -18,7 +19,24 @@ window.makeFieldGuide=function({map,busy,arrive,prime,stopAudio}){
   const offsetSelect=el('walk-offset'),choices=el('walk-choices')
   const courseSelect=el('walk-course')
   let course=null,stage=-1
-  let detector=makeArrival(anchors)
+  // Both entrance estimates come from the existing walking sketches. Only
+  // the steps need a new internal zone. The north start overlaps stop 9.
+  const stairs=shinpuTrails.stairs.path[0],northStart=shinpuTrails.short.path[0]
+  const gate=anchors.length
+  const stations=[...anchors,[stairs.x,stairs.north]]
+  const entrance={
+    title:'石段入口',
+    text:'「史跡 新府城跡」の石碑と、赤い鳥居が目印です。鳥居の正面は藤武神社へ上がる急な石段。脇には乙女坂という参道もあります。神社と石段ができたのは、勝頼の時代より後です。'
+  }
+  const northInfo={
+    title:'北側の散策路',
+    text:'地図に描いた北側の散策路の起点付近です。今の散策路の出入り口と、城の南にあった大手門は別の場所です。近くには、北の堀に突き出した西出構があります。'
+  }
+  function newDetector(onTrail){
+    const areas=onTrail?shinpuTrails.areas:{}
+    return makeArrival(stations,{...areas,[gate+1]:{...stairs,radius:16}})
+  }
+  let detector=newDetector(false)
   function changeTrail(selection){
     // A different overlay must not leave the simulated dot on the old path.
     if(course&&selection!==course)stop()
@@ -28,6 +46,10 @@ window.makeFieldGuide=function({map,busy,arrive,prime,stopAudio}){
   const order=[1,2,15,12,10,7,9,8,14,11,13,3,4,5,6].map(n=>n-1)
   const at=i=>({x:anchors[i][0],north:anchors[i][1]})
   const distance=(a,b)=>Math.hypot(a.x-b.x,a.north-b.north)
+  function brief(index){
+    if(index===gate)return entrance
+    if(index===8&&distance(fix,northStart)<=20)return northInfo
+  }
   // A synthetic offset is never an assertion about access. Pick the side
   // with more separation from other pins so "30 m" doesn't land on a neighbour.
   function demoSide(i){
@@ -61,6 +83,16 @@ window.makeFieldGuide=function({map,busy,arrive,prime,stopAudio}){
     el('walk-options').append(button)
     buttons.push(button)
   }
+  const previews=[
+    {id:'stairs',name:'石段入口・赤い鳥居',at:stairs},
+    {id:'north',name:'北側の散策路の起点',at:northStart}
+  ]
+  if(simulation)for(const [i,p] of previews.entries()){
+    const option=document.createElement('option')
+    option.value=String(-2-i)
+    option.textContent=p.name
+    select.append(option)
+  }
   function offer(list=[]){
     const empty=list.length===0
     if(empty&&choices.hidden)return
@@ -88,7 +120,8 @@ window.makeFieldGuide=function({map,busy,arrive,prime,stopAudio}){
     write(el('walk-mode'),mode==='sim'?'GPSシミュレーション':'現地ガイド')
     el('walk-next').hidden=mode!=='sim'||picking
     el('walk-next').disabled=!!course&&paused
-    el('walk-center').hidden=mode!=='live'
+    el('walk-center').hidden=!mode
+    siteView?.configure(!!mode,paused)
     pause.hidden=picking
     pause.setAttribute('aria-label',paused?'再開':'一時停止')
     pause.setAttribute('aria-pressed',String(paused))
@@ -113,15 +146,17 @@ window.makeFieldGuide=function({map,busy,arrive,prime,stopAudio}){
       write(note,description+'道筋と見学位置は推定で、現地未確認です。')
     }
     el('walk-pick').hidden=!!route
-    offsetSelect.disabled=+select.value===-1
+    offsetSelect.disabled=+select.value<0
     chain.disabled=!route&&(offsetSelect.disabled||+offsetSelect.value===30)
     if(chain.disabled)chain.checked=false
     el('walk-chain-label').hidden=chain.disabled
     el('walk-choice-hint').hidden=!chain.disabled
+    const preview=previews[-2-select.value]
+    write(el('walk-choice-hint'),preview?'入口の推定位置で立ち止まって試します。':'「ここで聞く」で近くの見どころを選べます。')
     write(el('walk-start-text'),same?'設定を反映して続ける':mode==='sim'?'この設定で試す':'シミュレーション開始')
   }
   function simulationSettings(){
-    const placed=mode==='sim'&&!course&&!picking&&target<0&&!!fix
+    const placed=mode==='sim'&&!course&&!picking&&target===-1&&!!fix
     courseSelect.value=(mode==='sim'?course:trails.current)?.id||''
     if(placed&&!placedOption){
       placedOption=document.createElement('option')
@@ -130,7 +165,7 @@ window.makeFieldGuide=function({map,busy,arrive,prime,stopAudio}){
       select.append(placedOption)
     }
     if(placedOption)placedOption.disabled=placedOption.hidden=!placed
-    select.value=String(placed||target>=0?target:0)
+    select.value=String(placed||target!==-1?target:0)
     offsetSelect.value=String(offset)
     chooseAccuracy(accuracy)
     chain.checked=mode==='sim'?autoWalk:!!courseSelect.value
@@ -171,13 +206,13 @@ window.makeFieldGuide=function({map,busy,arrive,prime,stopAudio}){
     show(null)
     configure()
   }
-  function begin(next,restart=false,route=null){
+  function begin(next,restart=false,route=null,preview=false){
     halt()
-    if(mode!==next||restart||course!==route){
+    if(mode!==next||restart||course!==route||preview!==(target<=-2)){
       course=route
       // Live fixes and path simulations use the same trail-side stops.
       // The independent 10/30 m tests still exercise raw pin offsets.
-      detector=makeArrival(anchors,next==='live'||course?shinpuTrails.areas:{})
+      detector=newDetector(next==='live'||course||preview)
       fix=null;target=stage=-1;leg=null
       show(null)
     }
@@ -228,7 +263,8 @@ window.makeFieldGuide=function({map,busy,arrive,prime,stopAudio}){
     }
     const occupied=busy()
     const r=detector.update(fix,now,occupied)
-    const name=points[r.index]?.name
+    const info=brief(r.index)
+    const name=info?.title||points[r.index]?.name
     const stale=r.state==='stale',outside=r.state==='outside'
     // Load the fixed castle map only after discarding a confirmed off-site fix.
     // The directions links also specify only destinations, never a GPS origin.
@@ -240,7 +276,7 @@ window.makeFieldGuide=function({map,busy,arrive,prime,stopAudio}){
       return
     }
     show(stale||outside?null:fix)
-    const nearby=!leg&&['far','ambiguous','visited'].includes(r.state)?detector.nearby(fix,now):[]
+    const nearby=!leg&&['far','ambiguous','visited'].includes(r.state)?detector.nearby(fix,now).filter(i=>i<gate):[]
     offer(r.state==='visited'?(autoWalk&&(!course||r.index!==4)?[]:nearby.filter(i=>i!==r.index)):nearby)
     if(centerOnFix&&shown){
       map.centerLocation()
@@ -257,10 +293,11 @@ window.makeFieldGuide=function({map,busy,arrive,prime,stopAudio}){
       return message(nearby.length?'近くの見どころを選べます':'地図の番号から聞けます')
     }
     if(r.state==='dwell')return message(name+'　案内まで '+r.seconds+'秒')
-    if(r.state==='busy')return message(name+'　会話・操作の終了待ち')
+    if(r.state==='busy')return message(name+'　案内のタイミングを待っています')
     if(r.state==='arrive'){
       message(name+'の案内')
-      arrive(r.index)
+      if(r.index===gate)announce(entrance)
+      else arrive(r.index,info)
       return
     }
     message(name+' 付近')
@@ -318,6 +355,16 @@ window.makeFieldGuide=function({map,busy,arrive,prime,stopAudio}){
     }
     if(course)trails.display(null)
     const index=+select.value
+    if(index<=-2){
+      const point=previews[-index-2].at
+      begin('sim',restart||index!==target,null,true)
+      target=index
+      autoWalk=false
+      centerOnFix=true
+      simulated(point,Date.now())
+      run()
+      return
+    }
     const previousOffset=offset
     offset=+offsetSelect.value===30?30:10
     autoWalk=chain.checked&&index>=0&&offset===10
@@ -329,6 +376,8 @@ window.makeFieldGuide=function({map,busy,arrive,prime,stopAudio}){
     }else travel(index,restart)
   }
   function nextStop(){
+    if(target===-2)return stepRoute(shinpuTrails.stairs,0)
+    if(target===-3)return stepRoute(shinpuTrails.short,1)
     if(course){
       if(leg){
         leg.elapsed=leg.segment.duration
@@ -409,7 +458,7 @@ window.makeFieldGuide=function({map,busy,arrive,prime,stopAudio}){
   pause.onclick=()=>{
     if(!paused)suspend()
     else if(mode==='live')live()
-    else{begin('sim',false,course);run()}
+    else{begin('sim',false,course,target<=-2);run()}
   }
   el('walk-end').onclick=stop
   document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend()})
@@ -425,11 +474,27 @@ window.makeFieldGuide=function({map,busy,arrive,prime,stopAudio}){
     settings()
     const pin=Number(params.get('pin'))
     if(Number.isInteger(pin)&&pin>=1&&pin<=points.length)select.value=String(pin-1)
+    const entry=previews.findIndex(p=>p.id===params.get('entry'))
+    if(entry>=0&&!courseSelect.value)select.value=String(-entry-2)
     if(params.get('offset')==='30')offsetSelect.value='30'
     labelStart()
   }
   return {
     stop,
+    here(){
+      if(!mode)return null
+      if(paused||picking||document.hidden||!fix)return {text:'現在地を確認できません。現地ガイドの測位状況をご確認ください。'}
+      const result=detector.locate(fix,Date.now())
+      if(result.error){
+        if(result.error==='far')return {text:'この付近には登録された見どころがありません。地図の番号を指定して聞けます。'}
+        return {text:'今は位置を絞り込めません。測位が安定してから、もう一度聞いてみてください。'}
+      }
+      const name=i=>i===gate?entrance.title:(i+1)+'番の'+points[i].name
+      if(result.choices)return {text:result.choices.map(name).join('と')+'が近くにあります。どちらを聞きますか？'}
+      if(result.near!=null)return {text:'近くに'+name(result.near)+'があります。今いる場所までは特定できません。'}
+      detector.mark(result.index)
+      return brief(result.index)||result
+    },
     get trailId(){return trails.current?.id},
     showTrail(id){
       const selection=shinpuTrails.get(id)

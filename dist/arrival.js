@@ -52,6 +52,24 @@ window.makeArrival=function(anchors,areas={}){
     return indices
   }
 
+  // A question about "here" is explicit. Include manual-only features, and
+  // keep this lookup independent from automatic dwell and visit history.
+  function locate(fix,now){
+    const error=problem(fix,now)
+    if(error)return {error}
+    const matches=nearby(fix,now).map(index=>{
+      const [x,north]=anchors[index],a=zones[index]
+      const d=Math.hypot(x-fix.x,north-fix.north)
+      const da=a?Math.hypot(a.x-fix.x,a.north-fix.north):Infinity
+      return {index,distance:Math.min(d,da),close:d<=(a?.radius??20)||da<=(a?.radius??0)}
+    }).sort((a,b)=>a.distance-b.distance)
+    if(!matches.length)return {error:'far'}
+    const [first,second]=matches
+    if(second&&second.distance-first.distance<=2*Math.max(2,fix.accuracy))
+      return {choices:[first.index,second.index]}
+    return first.close?{index:first.index}:{near:first.index}
+  }
+
   function update(fix,now,busy=false){
     const error=problem(fix,now)
     if(error)return hold(error)
@@ -97,5 +115,5 @@ window.makeArrival=function(anchors,areas={}){
     return {state:'arrive',index,distance,seconds:0}
   }
 
-  return {update,nearby,mark,clear,reset}
+  return {update,nearby,locate,mark,clear,reset}
 }

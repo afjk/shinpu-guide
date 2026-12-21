@@ -482,6 +482,8 @@ window.makeConversation=function({guide,phrases,currentTrail=()=>null}){
   // Check the original request before a pin number or a map invitation can
   // consume it. A model feature gives no information about visitor access.
   function fieldQuestion(q){
+    if(/乙女坂|おとめざか/.test(q))
+      return '赤い鳥居の正面には急な石段があり、脇には乙女坂という参道があります。乙女坂の段差や車いすでの通行については、まだ確認できていません。'
     const onMap=/ぴん|まーかー|ぽいんと|番号|地点|現地|番|そこまで|案内|がいど|解説/.test(q)
     const needsVisit=/(?:行く|いく|近づく|移動する|着く|入る)(?:必要|ひつよう)|(?:行か|いか|近づか|着か|入ら)な(?:いと|くても|きゃ|ければ)|行くべき|離れていても|遠くからでも/.test(q)
     if(onMap&&needsVisit)

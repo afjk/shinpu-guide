@@ -1,5 +1,5 @@
 // One-shot by default. Hands-free mode reuses one local stream across alternating turns.
-window.makeVoiceInput=function({ask,silence,note,prime,prepareSearch,started}){
+window.makeVoiceInput=function({ask,silence,note,prime,prepareSearch,started,trace=()=>{}}){
   const el=id=>document.getElementById(id)
   const mic=el('mic'), conversation=el('conversation'), prompt=el('privacy'), status=el('voice-status')
   const input=el('input'), chooseKeyboard=el('dictate')
@@ -73,6 +73,7 @@ window.makeVoiceInput=function({ask,silence,note,prime,prepareSearch,started}){
     if(!session)return
     const s=session
     session=null
+    trace('mic-end',{continuous:s.continuous})
     stopCapture(s)
     if(s.continuous&&navigator.audioSession){
       try{navigator.audioSession.type='auto'}catch{}
@@ -87,6 +88,7 @@ window.makeVoiceInput=function({ask,silence,note,prime,prepareSearch,started}){
   }
   function fail(s,kind,code){
     if(s!==session)return
+    trace('mic-error')
     if(s.continuous)end()
     else stop()
     explain(kind,code,s.continuous)
@@ -101,6 +103,7 @@ window.makeVoiceInput=function({ask,silence,note,prime,prepareSearch,started}){
     // A map pin may be chosen before permission or the worklet is ready.
     if(!s.processor){s.deferred='wait';return}
     clearTimeout(s.timer)
+    if(s.phase!=='waiting')trace('mic-pause',{continuous:true})
     s.phase='waiting'
     s.frames=[]
     // Mute the input at the source as well as gating all incoming PCM in accept().
@@ -126,6 +129,7 @@ window.makeVoiceInput=function({ask,silence,note,prime,prepareSearch,started}){
     },450)
   }
   function listen(s){
+    trace('mic-listen',{continuous:s.continuous})
     Object.assign(s,{id:++seq,phase:'recording',frames:[],total:0,voiced:0,quiet:0,floor:0.001,heard:false})
     el('meter-fill').style.transform='scaleX(0)'
     ui('聞いています',true)
@@ -211,6 +215,7 @@ window.makeVoiceInput=function({ask,silence,note,prime,prepareSearch,started}){
   function finish(s){
     if(session!==s||s.phase!=='recording')return
     s.phase='transcribing'
+    trace('mic-decode',{continuous:s.continuous})
     clearTimeout(s.timer)
     if(s.continuous)enable(s,false)
     else stopCapture(s)
@@ -237,6 +242,7 @@ window.makeVoiceInput=function({ask,silence,note,prime,prepareSearch,started}){
   }
   function accept(s,part){
     if(session!==s||s.phase!=='recording')return
+    s.lastBlock=performance.now()
     const seconds=part.length/s.rate
     let energy=0
     for(const x of part)energy+=x*x
@@ -270,6 +276,7 @@ window.makeVoiceInput=function({ask,silence,note,prime,prepareSearch,started}){
     if(s!==session){stopTracks(stream);return}
     clearTimeout(s.timer)
     s.stream=stream
+    trace('mic-ready',{continuous:s.continuous})
     if(s.continuous)enable(s,false)
     const track=stream.getAudioTracks()[0]
     if(!track){fail(s,'missing','NoAudioTrack');return}
@@ -320,6 +327,7 @@ window.makeVoiceInput=function({ask,silence,note,prime,prepareSearch,started}){
     const policy=document.permissionsPolicy||document.featurePolicy
     if(policy?.allowsFeature?.('microphone')===false){explain('blocked','PermissionsPolicy',continuous);return}
     const s=session={continuous,phase:'permission',frames:[],misses:0}
+    trace('mic-request',{continuous})
     const denied=e=>{
       const kind=({NotAllowedError:'permission',SecurityError:'permission',NotFoundError:'missing',
         NotReadableError:'busy',AbortError:'busy',OverconstrainedError:'missing'})[e.name]||'busy'
@@ -364,5 +372,13 @@ window.makeVoiceInput=function({ask,silence,note,prime,prepareSearch,started}){
   input.addEventListener('input',()=>{if(el('note').textContent===keyboardHelp)note('')})
   window.addEventListener('pagehide',stop)
   document.addEventListener?.('visibilitychange',()=>{if(document.hidden)stop()})
-  return {stop,pause,resume,get active(){return !!session},get continuous(){return !!session?.continuous}}
+  return {
+    stop,pause,resume,get active(){return !!session},get continuous(){return !!session?.continuous},
+    // Use real quiet samples, not elapsed time since permission or a VAD timeout.
+    // Even the very first voiced block resets quiet before an utterance is confirmed.
+    get canAnnounce(){
+      return !!session?.continuous&&session.phase==='recording'&&!session.heard&&
+        session.quiet>=1.6&&performance.now()-session.lastBlock<400
+    }
+  }
 }

@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>新府城跡｜立体ガイド</title>
-<link rel="stylesheet" href="style.css?v=15">
-<link rel="stylesheet" href="location-marker.css?v=17">
-<link rel="stylesheet" href="field.css?v=20">
+<link rel="stylesheet" href="style.css?v=28">
+<link rel="stylesheet" href="location-marker.css?v=28">
+<link rel="stylesheet" href="field.css?v=28">
 <link rel="stylesheet" href="trails.css?v=23">
 <link rel="stylesheet" href="guide-views.css?v=21">
 <link rel="stylesheet" href="profile.css?v=21">
@@ -32,6 +32,7 @@
 </div>
 <p id="tone-hint" aria-live="polite">少し低めで、穏やかな響きです。</p>
 <button id="test-audio">音声テスト</button>
+<button id="recover-audio">音声を復旧して再生</button>
 <div class="synthesis"><span id="engine-status" role="status">音声合成を準備中…</span><span id="tts-delay"></span></div>
 <p id="reply-delay" hidden></p>
 </section>
@@ -113,6 +114,12 @@
 <div id="suggest"></div>
 </div>
 <div id="bottom">
+<div id="feedback" hidden aria-label="フィードバックモード" role="group">
+  <small id="feedback-state" role="status"></small>
+  <button id="mark-silent">無音を記録</button>
+  <button id="recover-now">復旧・再生</button>
+  <button id="open-report" aria-haspopup="dialog">ログ</button>
+</div>
 <div id="search-progress" hidden><span id="search-wait" role="status"></span><button type="button" id="stop-search">中止</button></div>
 <div id="note" role="status"></div>
 <div id="media-bar" hidden><audio id="player" controls playsinline preload="none" aria-label="ガイド音声"></audio><button id="close-player" aria-label="再生を閉じる"><i data-icon="close"></i></button></div>
@@ -129,6 +136,15 @@
 </div>
 </aside>
 </main>
+<dialog id="audio-report" aria-labelledby="report-title">
+  <div class="head"><h2 id="report-title">フィードバックモード</h2><button id="close-report" aria-label="閉じる"><i data-icon="close"></i></button></div>
+  <p>音が聞こえないときは「無音を記録」を押してから「復旧・再生」を試してください。</p>
+  <p id="report-summary"></p>
+  <p>音声の処理状況と時刻を記録します。録音・質問文・位置情報は含みません。自動送信はしません。</p>
+  <textarea id="report-json" aria-label="音声ログ" readonly spellcheck="false"></textarea>
+  <div class="report-actions"><button id="report-save">JSONを保存</button><button id="report-copy">コピー</button><button id="report-clear">消去</button></div>
+  <small id="report-status" role="status"></small>
+</dialog>
 <dialog id="trails" aria-labelledby="trail-title">
   <div class="head"><h2 id="trail-title">散策路</h2><button id="trail-dismiss" aria-label="閉じる"><i data-icon="close"></i></button></div>
   <p>朱色が散策路、白い丸が出発点です。</p>
@@ -153,6 +169,7 @@
 <dialog id="walk" aria-labelledby="walk-title">
   <div class="head"><h2 id="walk-title">現地ガイド</h2><button id="walk-dismiss" aria-label="閉じる"><i data-icon="close"></i></button></div>
   <p class="walk-intro">青い点が現在地です。ピンまで行く必要はありません。離れた場所でも番号を選んで聞けます。</p>
+  <p class="walk-intro">現在地ボタンで周辺を拡大できます。「方位」を許可すると、端末の向きが青い扇で表示されます。水平に持ち、向きは目安にしてください。「全画面」でも音声案内は続きます。</p>
   <section class="trial" id="walk-trial" hidden>
     <h3><i data-icon="walk"></i>GPSシミュレーション</h3>
     <p>位置情報は使いません。青い点の動きや停止位置はテスト用です。</p>
@@ -183,7 +200,7 @@
   </section>
   <section class="real">
     <h3><i data-icon="locate"></i>新府城跡にいる方</h3>
-    <p>見どころの近くで5秒ほど立ち止まると、案内が始まります。現地の案内表示に従い、見学路からお聞きください。</p>
+    <p>見どころの近くで5秒ほど立ち止まると、案内が始まります。会話モード中は話の合間にお知らせします。「ここは？」と聞いてみてください。現地の案内表示に従い、見学路からお聞きください。</p>
     <p>範囲外では Google マップで新府城跡を表示します。ガイドで取得した現在地は保存・送信しません。</p>
     <button id="walk-live">現在地を使って開始</button>
   </section>
@@ -217,9 +234,9 @@
 <h3>現地ガイド</h3>
 <p>ピンは解説の対象を示しています。ピンまで歩く必要はありません。見学路から「ここで聞く」で近くの見どころを選べます。候補にない場所も地図の番号や一覧から聞けます。通行や見学については現地の掲示に従ってください。</p>
 <p id="walk-trial-help" hidden>シミュレーションでは、散策路をたどる方法と地点を指定する方法を試せます。地点指定ではピンから10 mまたは30 mの位置か、地図上の任意の位置を試せます。「次へ」で先へ進めます。</p>
-<p>現地では「現在地を使って開始」で位置情報の利用を許可し、画面を開いたままお使いください。自動案内は見学位置の近くで5秒ほど立ち止まると始まります。位置は仮設定です。測位精度が15 mを超える場合や、複数の地点を区別できないときは自動案内を保留します。会話モード中や音声の再生中も割り込みません。同じ場所の自動案内は1回です。何度でも番号から聞き直せます。×で測位と案内を終了します。</p>
+<p>現地では「現在地を使って開始」で位置情報の利用を許可し、画面を開いたままお使いください。自動案内は見学位置の近くで5秒ほど立ち止まると始まります。位置は仮設定です。測位精度が15 mを超える場合や、複数の地点を区別できないときは自動案内を保留します。会話モードでは、話の合間に短く案内して元の会話に戻ります。「ここは？」と聞くと、現在地に近い見どころを案内します。同じ場所の自動案内は1回です。何度でも番号から聞き直せます。×で測位と案内を終了します。</p>
 <h3>案内を聞く・質問する</h3><p>地形上の番号か一覧の地名をタップすると案内が始まります。地形を動かしても、画面内の番号は一覧と同じです。近くの候補が出たら、聞きたい地名を選んでください。右側のピンのボタンで、地点をすべて隠せます。読み上げ中に停止ボタンを押すと中断できます。「もっと詳しく」「ここの標高は？」のように続けてみてください。「本丸と二の丸の高低差は？」と質問すると、比較する2地点を赤と緑で表示します。全体に戻すと15地点を見渡せます。回答は用意した資料の範囲に限られます。</p>
-<p>文字の質問はこのページ内で処理し、履歴は再読み込みで消えます。左のマイクを押し、初回は「マイクを使う」を選んでください。「聞いています」と出たら話します。話し終わると自動で質問します。「完了」で早めに確定できます。「声を選ぶ」から、話者と声質を組み合わせて選べます。変更するたびに直前の案内が流れます。選んだ話者と声質はこのブラウザに保存します。再生が制限されている場合は、画面下に表示される再生ボタンを押してください。</p>
+<p>文字の質問はこのページ内で処理し、履歴は再読み込みで消えます。左のマイクを押し、初回は「マイクを使う」を選んでください。「聞いています」と出たら話します。話し終わると自動で質問します。「完了」で早めに確定できます。「声を選ぶ」から、話者と声質を組み合わせて選べます。変更するたびに直前の案内が流れます。選んだ話者と声質はこのブラウザに保存します。聞こえないときは「声を選ぶ」から「音声を復旧して再生」をお試しください。再生が制限されている場合は、画面下に表示される再生ボタンを押してください。</p>
 <h3>気になるところから聞く</h3>
 <p>答えの下に、その話からつながる質問が出ます。選ぶか、声や文字で聞いてください。「歴史が好き」「地形を中心に」「発掘の話を聞きたい」「景色を見たい」「城の守りが気になる」でも話題を変えられます。</p>
 <p>「次のおすすめは？」で次の候補が出ます。「地図で見る」でその場所の説明を聞けます。「ここをもっと」で今の場所を掘り下げます。「説明だけ」で案内人からの問いかけを控えます。</p>
@@ -309,5 +326,6 @@
 </dialog>
 <script src="points.js?v=22"></script><script src="dialogue.js?v=22"></script>
 <script src="landmarks.js?v=24"></script><script src="canopy.js?v=24"></script><script src="shrine.js?v=24"></script><script src="diorama.js?v=25"></script><script src="mini-software.js?v=24"></script><script src="render.js?v=24"></script>
-<script src="profile.js?v=22"></script><script src="guide-views.js?v=23"></script><script src="terrain.js?v=27"></script><script src="narration.js?v=22"></script><script src="microphone.js?v=23"></script><script src="semantic.js?v=22"></script><script src="qwen/phrases.js?v=22"></script><script src="rewrite.js?v=22"></script><script src="tour-stories.js?v=22"></script><script src="topic-questions.js?v=22"></script><script src="tour.js?v=22"></script><script src="conversation.js?v=23"></script><script src="geo.js?v=22"></script><script src="arrival.js?v=22"></script><script src="trails.js?v=23"></script><script src="field.js?v=23"></script><script src="app.js?v=23"></script>
+<script src="profile.js?v=22"></script><script src="guide-views.js?v=23"></script><script src="terrain.js?v=28"></script><script src="narration.js?v=28"></script><script src="microphone.js?v=28"></script><script src="semantic.js?v=22"></script><script src="qwen/phrases.js?v=22"></script><script src="rewrite.js?v=22"></script><script src="tour-stories.js?v=22"></script><script src="topic-questions.js?v=22"></script><script src="tour.js?v=22"></script><script src="conversation.js?v=28"></script><script src="geo.js?v=22"></script><script src="arrival.js?v=28"></script><script src="trails.js?v=23"></script><script src="site-view.js?v=28"></script><script src="audio-log.js?v=28"></script>
+<script src="field.js?v=28"></script><script src="app.js?v=28"></script>
 </body></html>
