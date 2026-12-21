@@ -39,32 +39,45 @@ window.shinpuDiorama=function(aerial){
   for(const p of clearings)fill(mask,p,'#00ff00')
   for(const a of areas)if(a.kind==='water')fill(mask,a.path,'#0000ff')
   const cover=mask.getImageData(0,0,800,600).data
-  const width={primary:8,service:5,unclassified:4.5,residential:4,track:3,path:3.6,steps:4}
+  const width={primary:8,service:5,unclassified:4.5,residential:4,track:3,path:3.6,steps:4,walk:5.4}
   const paths=roads.filter(r=>r.kind!=='path'&&r.kind!=='steps')
-  // Preserve the surveyed terrain alignment of the three visitor courses.
-  // Only add OSM paths that are distinct from those lines.
-  for(const c of shinpuTrails.courses){
-    const path=c.path.map(p=>[p.x,p.north])
-    paths.push({kind:'walk',path})
-    stroke(mask,path,'#000',28)
+  const walks=shinpuTrails.courses.map(c=>c.path.map(p=>[p.x,p.north]))
+  for(const path of walks)paths.push({kind:'walk',path})
+  // Split at intersections. If two alignments describe the same trail,
+  // retain the course. Connect a distinct side path at its mapped junction
+  // even when the two sources put that junction a few metres apart.
+  const seen=new Set(),junctions=new Set()
+  for(const r of roads)for(const p of r.path){
+    const id=p.join(',')
+    if(seen.has(id))junctions.add(id)
+    seen.add(id)
   }
-  const near=mask.getImageData(0,0,800,600).data
+  function nearestWalk([x,n]){
+    let distance=Infinity,point
+    for(const path of walks)for(let i=1;i<path.length;i++){
+      const [a,b]=path[i-1],u=path[i][0]-a,v=path[i][1]-b
+      const t=min(1,max(0,((x-a)*u+(n-b)*v)/(u*u+v*v||1)))
+      const p=a+u*t,q=b+v*t,d=hypot(x-p,n-q)
+      if(d<distance){distance=d;point=[p,q]}
+    }
+    return {distance,point}
+  }
   for(const r of roads){
     if(r.kind==='steps'){paths.push(r);continue}
     if(r.kind!=='path')continue
-    let section=[]
-    for(let i=0;i<r.path.length;i++){
-      const [x,n]=r.path[i],j=4*(floor(n)*800+floor(x))
-      const outside=near[j+3]===0||near[j]+near[j+1]+near[j+2]>0
-      if(outside&&!section.length&&i)section.push(r.path[i-1])
-      if(outside||section.length)section.push(r.path[i])
-      if(!outside||i===r.path.length-1){
-        if(section.length>1)paths.push({kind:'path',path:section})
-        section=[]
+    let section=[],distinct=false
+    for(const p of r.path){
+      const {distance,point}=nearestWalk(p)
+      const joins=distance<4||(junctions.has(p.join(','))&&distance<12)
+      const end=joins?point:p
+      section.push(end)
+      if(distance>19)distinct=true
+      if(joins||p===r.path.at(-1)){
+        if(distinct&&section.length>1)paths.push({kind:'path',path:section})
+        section=[end];distinct=false
       }
     }
   }
-  width.walk=5.4
   mask.clearRect(0,0,800,600)
   for(const r of paths)stroke(mask,r.path,'#000',width[r.kind]+11)
   for(const a of areas)if(a.kind==='water')fill(mask,a.path,'#000')
