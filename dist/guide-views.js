@@ -53,6 +53,8 @@ window.guideView=(()=>{
       return {first:view||'above'}
     }
     if(!p)return
+    // Look along the approach when the visitor reaches the shrine forecourt.
+    if(pin===11&&view==='stairs')return {first:shot(247,.65,.24,[509,393])}
     if(answer.opening||card==='intro'){
       const [when,next]=follows[pin]||[]
       return {first:starts[index],when,next}

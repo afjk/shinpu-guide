@@ -1,6 +1,6 @@
 // State exists only in the open tab. The selected pin, object being discussed,
 // and last audible sentence can all be different. Preserve them separately.
-window.makeConversation=function({guide,phrases}){
+window.makeConversation=function({guide,phrases,currentTrail=()=>null}){
   const id=d=>d.loc+'.'+d.key
   const docs=new Map(guide.documents.map(d=>[id(d),d]))
   const lookup=new Map(guide.documents.map(d=>[d.text,id(d)]))
@@ -32,13 +32,24 @@ window.makeConversation=function({guide,phrases}){
   function overview(){reset();pin=0;guide.overview();gap=3;introduced.clear()}
   function openPin(index){
     reset()
-    const adapted=visit.local(index+1)
+    const onSteps=index===10&&currentTrail()==='stairs'&&!introduced.has('steps')
+    const adapted=!onSteps&&visit.local(index+1)
     if(adapted)return showStory(adapted)
     const r=guide.select(index)
     pin=r.index+1
     focus=lookup.get(r.text)||''
     seen.set(focus,1)
     last={...r,source:r.text,opening:true,text:leads[pin]?.[0]||r.text}
+    if(onSteps){
+      last.view='stairs'
+      last.contextual=true
+      // This invitation has its own text. Rewriting the regular shrine
+      // introduction here would lose the step count and the question.
+      last.story=true
+      last.source=last.text='藤武神社の石段は249段です。'
+      if(!quiet)return invite(last,{id:'steps',kind:'steps'},
+        '武田勝頼も、この石段を上ったと思いますか？',['上ったと思う','なかったのかな','答えを教えて'])
+    }
     return offer(last,true)
   }
   function remember(r,key,question,options={}){
@@ -211,6 +222,11 @@ window.makeConversation=function({guide,phrases}){
       if(/^(城の守り|守り|まもり|城のまもり|地形|地形を生かした城の守り|後者|二つ目|2番|防御|お城の守り)(の話|の方|のほう|かな|で|がいい|が気になる|が聞きたい|を聞きたい|を|お願い|します|です){0,6}$/.test(q))
         return card('4.why',q,'南の大手門を見てください。門の手前が、半円形に盛り上がっていますね。ここが守りの工夫なんです。',
           ['見えた','どこ？','どうやって守ったの？'],{id:'pin4',from:4,key:'5.intro',reveal:leads[4][3],kind:'find'})
+    }
+    if(a.kind==='steps'){
+      if(yes||no||/^(?:上った|登った|のぼった|あった|なかった|上ってない|登ってない|上らなかった|登らなかった|答え|正解)(?:と思う|と思います|のかな|かな|かも|は|を教えて|が知りたい)*$/.test(q))
+        return stairFact('history')
+      return
     }
     if(a.kind==='guess'){
       const guess=/^(ええと|えっと|たぶん|多分|まさか|じゃあ|約|およそ|せいぜい|たった)*(?:[0-9一二三四五六七八九十百何数]+(?:日|年|か月|ヶ月|カ月|ケ月|箇月|月|週間)|半年|すこし|少し|短い|長い)(?:間|も|くらい|ぐらい|だと|かな|か|だろう|思う|だと思う|ですか|なの|ぐらいかな|ほど|だけ|もっと|でしょうか|は|しか|なのかな)*$/.test(q)
@@ -478,6 +494,17 @@ window.makeConversation=function({guide,phrases}){
     if((permission||restricted||access)&&!historical)
       return '今、立ち入れるかは確認できません。現地の案内表示に従ってください。ピンまで行かずに、番号で説明を聞けます。'
   }
+  function stairFact(topic){
+    guide.clearChoices()
+    if(pin!==11){reset();guide.select(10);pin=11;focus='11.intro'}
+    const facts={
+      history:['勝頼の時代には、まだこの石段はありませんでした。後の時代に、藤武神社にお参りするために造られたんです。',['石段は何段？','藤武神社には誰が？','本丸を見たい']],
+      count:['藤武神社の石段は249段です。春のお祭りでは、おみこしがこの石段を一気に駆け上がるんですよ。',['勝頼も石段を上ったの？','石段のコースを見せて','本丸を見たい']]
+    }
+    const r=reply(...facts[topic])
+    if(currentTrail()==='stairs')r.view='stairs'
+    return r
+  }
   function decide(text,kana){
     const original=normalize(text)
     const info=fieldQuestion(original)
@@ -487,13 +514,28 @@ window.makeConversation=function({guide,phrases}){
     }
     // Requests to view a course do not grant permission to use geolocation.
     // Check access questions above before matching a course name.
+    const steps=/石段|階段|いしだん|かいだん/.test(original)
+    const here=pin===11||last?.trail==='stairs'
+    if(((steps||here)&&/何段|何だん|なんだん|段数/.test(original))||(steps&&/は何だ$/.test(original)))
+      return {reply:stairFact('count')}
+    if(steps&&/勝頼|かつより|当時|築城|戦国|昔|いつから|後世/.test(original))
+      return {reply:stairFact('history')}
+    const course=original.replace(/^(?:地図で|地図に|新府城(?:跡)?の)/,'')
+      .replace(/^(?:(?:新府)?藤武|ふじたけ)?(?:神社|じんじゃ)(?:への|の|へ)?/,'')
+    if(/^(?:石段|階段|いしだん|かいだん|(?:赤い)?鳥居)(?:から|を上る|を登る|経由)?の?(?:るーと|こーす|道|散策路)?(?:を|は|って)?(?:見せて|見たい|表示して|出して|教えて|案内して|どのくらい|どれくらい|何きろ|距離|ある|ありますか|無いかな|ないかな)?(?:ください|ですか|なの)?$/.test(course)){
+      guide.clearChoices()
+      const r=reply('東の赤い鳥居から249段の石段を上り、藤武神社と本丸へ。二の丸と井戸跡を経て、乾門まで全長およそ600メートルです。現地の通行状況は未確認です。',
+        ['勝頼も石段を上ったの？','藤武神社を見たい','城内一周を見せて'])
+      r.trail='stairs'
+      return {reply:r}
+    }
     const walk=original.match(/^(?:新府城(?:跡)?の|地図で|地図に)?(散策路|さんさくろ|散歩こーす|散策こーす|城内一周|一周こーす|(?:本丸への?)?近道|ちかみち)(?:を|は|が|って|の)?(?:見せて|見たい|表示して|教えて|どのくらい|どれくらい|何きろ|距離|ある|ありますか|出して)?(?:ください|ですか|なの)?$/)
     if(walk){
       guide.clearChoices()
       const short=/近道|ちかみち/.test(walk[1])
       const text=short?'西出構付近から、乾門と井戸跡を経て本丸へ。地図上では片道およそ700メートルです。':
         '西出構の近くから、帯郭を回って本丸へ。井戸跡を通って戻ると、地図上でおよそ2.5キロです。'
-      const buttons=short?['城内一周を見せて','井戸跡は何番？','乾門を見たい']:['本丸への近道は？','帯郭って何？','丸馬出を見たい']
+      const buttons=short?['城内一周を見せて','石段のコースを見せて','井戸跡は何番？']:['本丸への近道は？','石段のコースを見せて','帯郭って何？']
       const r=reply(text+'現地の通行状況は未確認です。',buttons)
       r.trail=short?'short':'loop'
       return {reply:r}

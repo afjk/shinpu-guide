@@ -564,23 +564,37 @@ for(const farAway of [false,true]){
 // A route link only turns on the drawing. It must never enable the simulator,
 // request a location or start voice playback without a separate action.
 {
-  const v=visit('?route=loop')
-  assert.equal(v.trail,v.courses.loop.path)
+  const v=visit('?route=stairs')
+  assert.equal(v.guide.trailId,'stairs')
+  assert.equal(v.trail,v.courses.stairs.path)
   v.click('dismiss')
+  for(const id of ['loop','short','stairs']){
+    v.el('trail-open').click()
+    v.el('trail-'+id).click()
+    assert.equal(v.guide.trailId,id)
+    assert.equal(v.trail,v.courses[id].path)
+    assert.equal(v.el('trail-'+id).getAttribute('aria-pressed'),'true')
+  }
   v.el('trail-open').click()
-  v.el('trail-short').click()
-  assert.equal(v.trail,v.courses.short.path)
   v.el('trail-clear').click()
+  assert.equal(v.guide.trailId,undefined)
   assert(!v.trail)
   assert.equal(v.reads,0)
   assert.equal(v.primes,0)
   assert.deepEqual(v.visits,[])
 }
-for(const [name,stops] of [['loop',[9,10,7,14,8,5,4,13,3,1,2,15]],['short',[9,10,7,15,2,1]]]){
+for(const [name,stops,finish] of [
+  ['loop',[9,10,7,14,8,5,4,13,3,1,2,15],'城内一周を終えました'],
+  ['short',[9,10,7,15,2,1],'本丸に着きました'],
+  ['stairs',[11,1,2,15,7,10],'乾門に着きました']
+]){
   const v=visit('?gps=sim&route='+name)
   const course=v.courses[name]
+  assert(html.includes('<option value="'+name+'">'))
   assert.equal(v.el('walk-course').value,name)
   assert(v.el('walk-auto').checked&&v.el('walk-pin-fields').hidden)
+  assert(!v.el('walk-route-note').hidden)
+  assert.match(v.el('walk-route-note').textContent,name==='stairs'?/鳥居.*249段.*乾門/:/西出構/)
   assert.equal(v.trail,course.path)
   v.click('start')
   v.advance(750)
@@ -594,22 +608,23 @@ for(const [name,stops] of [['loop',[9,10,7,14,8,5,4,13,3,1,2,15]],['short',[9,10
   assert.deepEqual(v.visits,[])
   v.busy=false
   v.advance(5500)
-  assert.deepEqual(v.visits,[8])
-  const active=v.via
+  assert.deepEqual(v.visits,[stops[0]-1])
+  const segment=course.legs[1]
+  assert.equal(v.via,segment.path)
   v.advance(2500)
-  assert(active.length>10,'follow the curve to the gate')
-  const toGate=course.legs[1]
-  const expected=toGate.sample(2500/toGate.duration)
+  assert(v.via.length>10,'follow the route bends between the first two stops')
+  const expected=segment.sample(2500/segment.duration)
   assert(Math.hypot(v.dot.x-expected.x,v.dot.north-expected.north)<.01)
   v.advance(320000)
   assert.deepEqual(v.visits.map(i=>i+1),stops)
   assert(v.el('walk-next').disabled)
+  assert.equal(v.el('walk-state').textContent,finish)
   assert.equal(v.dot.x,course.path.at(-1).x)
   assert.equal(v.dot.north,course.path.at(-1).north)
   v.click('settings')
   v.click('restart')
-  v.advance(9000)
-  assert.equal(v.visits.at(-1),8)
+  v.advance(course.legs[0].duration+5500)
+  assert.equal(v.visits.at(-1),stops[0]-1)
   v.click('settings')
   v.select('course','')
   v.select('stop',14)
@@ -620,6 +635,45 @@ for(const [name,stops] of [['loop',[9,10,7,14,8,5,4,13,3,1,2,15]],['short',[9,10
   v.click('end')
   assert.equal(v.reads,0)
   assert.equal(v.timers.size,0)
+}
+// Switching to the shrine route updates the starting point. A later request
+// to view a different course clears the old simulated position and timer.
+{
+  const v=visit('?gps=sim&route=short')
+  v.select('course','stairs')
+  assert.doesNotMatch(v.el('walk-route-note').textContent,/西出構/)
+  v.click('start')
+  assert.equal(v.trail,v.courses.stairs.path)
+  assert.equal(v.via,v.courses.stairs.legs[0].path)
+  v.guide.showTrail('stairs')
+  assert(v.dot)
+  v.guide.showTrail('short')
+  assert.equal(v.guide.trailId,'short')
+  assert.equal(v.trail,v.courses.short.path)
+  assert.equal(v.dot,null)
+  assert.equal(v.timers.size,0)
+  assert.equal(v.reads,0)
+}
+// Feed the stairs into the live watcher at walking speed, including the
+// crossing with the belt. The shrine must only trigger above the steps.
+{
+  const v=visit('?route=stairs')
+  v.click('live')
+  const watch=v.watches[0]
+  watch.ok(v.position(557,408,12))
+  v.advance(5500)
+  assert.deepEqual(v.visits,[])
+  for(const leg of v.courses.stairs.legs){
+    const seconds=Math.ceil(leg.length)
+    for(let i=0;i<=seconds;i++){
+      const {x,north}=leg.sample(i/seconds)
+      watch.ok(v.position(x,north,12))
+      v.advance(1000)
+    }
+    v.advance(5500)
+  }
+  assert.deepEqual(v.visits.map(i=>i+1),[11,1,2,15,7,10])
+  v.click('end')
 }
 {
   const v=visit()
@@ -640,4 +694,4 @@ for(const [name,stops] of [['loop',[9,10,7,14,8,5,4,13,3,1,2,15]],['short',[9,10
   assert.deepEqual(v.visits,[7,14,4])
   v.click('end')
 }
-console.log('GPS field guide OK: both routes, opt-in trial, 10/30 m stops, nearby choices, dwell, speech, off-site map, directions, live retry and cleanup')
+console.log('GPS field guide OK: all three routes, opt-in trial, 10/30 m stops, nearby choices, dwell, speech, off-site map, directions, live retry and cleanup')

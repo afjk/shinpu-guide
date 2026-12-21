@@ -156,7 +156,7 @@ window.makeVoiceInput=function({ask,silence,note,prime,prepareSearch,started}){
   function startEngine(s){
     if(engine)return true
     try{
-      const w=engine=new Worker('asr/worker.js?v=6',{type:'module'})
+      const w=engine=new Worker('asr/worker.js?v=23',{type:'module'})
       w.ready=false
       w.onerror=()=>{
         if(engine!==w)return

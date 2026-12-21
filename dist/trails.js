@@ -3,13 +3,14 @@
 // museum walk (2016, entries 521–523). Not field-verified GPS tracks.
 // The road east of the start leaves the model. Do not join it across the moat.
 window.shinpuTrails=(()=>{
+  const inui=[128,425]
   const north=[
     [323,588],[311,586],[306,584],[301,578],[296,572],[290,568],
     [281,564],[268,560],[259,555],[249,551],[238,547],[227,541],
     [217,533],[205,520],[198,513],[188,505],[179,500],[168,497],
     [155,492],[146,488],[138,481],[124,464],[114,455],[108,451],
     [106,446],[106,439],[109,431],[112,426],[114,423],[118,423],
-    [120,425],[128,425],[133,424],[137,422],[144,421],[152,421],
+    [120,425],inui,[133,424],[137,422],[144,421],[152,421],
     [165,419],[178,416],[184,414],[188,414],[198,413],[203,414],
     [209,415],[216,417],[220,416],[225,414]
   ]
@@ -22,6 +23,15 @@ window.shinpuTrails=(()=>{
     [393,299],[395,311],[394,321],[390,334],[391,345],[396,353],
     [402,357],[410,358]
   ]
+  // The present-day approach crosses the belt. Trace the steps from the
+  // east up to the forecourt, then skirt the shrine on its south side.
+  const crossing=[557,408]
+  const approach=[
+    [581,412],[578,411.5],[570,410.5],[561,409],crossing,[551,407],[549,406.5],
+    [539,405.5],[529,404],[518,402.5],[507,401],[497,399.5],[486,398.5],
+    [478,397],[470,395],[469,396],[467,396],[467,391],[467,386],[463,382],
+    [456,380],[448,379],[439,376],[430,374],[424,372],[418,368],[414,364],[410,358]
+  ]
   const belt=[
     [225,414],[222.5,418.5],[221.5,422.5],[222,426.5],[223.5,431],[228.5,439],
     [236,443.5],[239.5,447.5],[243,458.5],[249.5,473],[258,485.5],[261.5,488.5],
@@ -30,7 +40,7 @@ window.shinpuTrails=(()=>{
     [438,541],[467.5,534.5],[476,530],[484,531],[496,532.5],[510,530.5],
     [517,530.5],[527,527],[534.5,522],[541,517],[547.5,506.5],[550.5,497],
     [552,487],[551.5,475],[553.5,465],[552,460],[550.5,455.5],[551,451.5],
-    [553.5,443],[555,434],[554,417],[557.5,406.5],[560,394],[562.5,388],
+    [553.5,443],[555,434],[554,417],crossing,[560,394],[562.5,388],
     [568,367],[571.5,346.5],[572,340],[577.5,311.5],[582,302.5],[583,298.5],
     [586.5,278],[586.5,265],[586,259],[585.5,250.5],[587,242],[588,237]
   ]
@@ -54,9 +64,9 @@ window.shinpuTrails=(()=>{
   // One-based point numbers. These are positions along a path where a
   // feature can be explained, independent of the map's feature anchors.
   const positions={
-    9:[311,586],10:[128,425],7:[165,419],
+    9:[311,586],10:inui,7:[165,419],
     14:[419,543],8:[496,532.5],5:[570,95],4:[562,147],13:[518,129.5],3:[420,206.5],
-    1:[410,358],2:[339,308],15:[246,415]
+    1:[410,358],2:[339,308],15:[246,415],11:[470,395]
   }
   // The moat is visible from the bank, not a separate destination inside it.
   // The cliff has no verified approach. Both remain available by number.
@@ -77,7 +87,7 @@ window.shinpuTrails=(()=>{
     }
     return {path,index:pin-1,length,sample,duration:Math.max(3000,Math.min(10500,length*32))}
   }
-  function build(id,name,sections,stops){
+  function build(id,name,badge,sections,stops){
     const path=[],legs=[]
     for(const section of sections){
       for(const [x,north] of section){
@@ -97,23 +107,27 @@ window.shinpuTrails=(()=>{
     }
     if(start<path.length-1)legs.push(leg(path.slice(start),0))
     const metres=legs.reduce((s,p)=>s+p.length,0)
-    return {id,name,path,legs,metres,label:'約'+(metres/1000).toFixed(1)+' km'}
+    return {id,name,badge,path,legs,metres,label:'約'+(metres/1000).toFixed(1)+' km'}
   }
   const summit=shortcut.slice(shortcut.findIndex(([x,n])=>x===393&&n===299))
-  const loop=build('loop','城内一周',[north,belt,gate,ascent,summit,[...shortcut].reverse(),[...north].reverse()],
+  const descent=[...shortcut].reverse()
+  const loop=build('loop','城内一周','一周',[north,belt,gate,ascent,summit,descent,[...north].reverse()],
     [9,10,7,14,8,5,4,13,3,1,2,15])
-  const short=build('short','本丸への近道',[north,shortcut],[9,10,7,15,2,1])
-  return {areas,loop,short,get:id=>id==='loop'?loop:id==='short'?short:null}
+  const short=build('short','本丸への近道','近道',[north,shortcut],[9,10,7,15,2,1])
+  const toInui=north.slice(north.indexOf(inui)).reverse()
+  const stairs=build('stairs','藤武神社の石段から','石段',[approach,descent,toInui],[11,1,2,15,7,10])
+  const courses=[loop,short,stairs]
+  return {areas,loop,short,stairs,courses,get:id=>courses.find(c=>c.id===id)??null}
 })()
 
 window.makeTrailPicker=function(map,selected,onChange){
   const el=id=>document.getElementById('trail-'+id)
   const dialog=document.getElementById('trails')
-  const courses=[shinpuTrails.loop,shinpuTrails.short]
+  const {courses}=shinpuTrails
   let visible=null
   function display(course,fit=false){
     visible=course
-    const label=course?(course.id==='loop'?'一周':'近道')+'・参考':'散策路'
+    const label=course?course.badge+'・参考':'散策路'
     el('open').toggleAttribute('data-active',!!course)
     el('open').setAttribute('aria-label',course?course.name+'（現地未確認）を変更':'散策路を選ぶ')
     el('label').textContent=label

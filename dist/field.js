@@ -19,9 +19,11 @@ window.makeFieldGuide=function({map,busy,arrive,prime,stopAudio}){
   const courseSelect=el('walk-course')
   let course=null,stage=-1
   let detector=makeArrival(anchors)
-  const trails=makeTrailPicker(map,shinpuTrails.get(params.get('route')),selection=>{
+  function changeTrail(selection){
+    // A different overlay must not leave the simulated dot on the old path.
     if(course&&selection!==course)stop()
-  })
+  }
+  const trails=makeTrailPicker(map,shinpuTrails.get(params.get('route')),changeTrail)
   // Virtual stops, not walking directions. Each leg takes four seconds.
   const order=[1,2,15,12,10,7,9,8,14,11,13,3,4,5,6].map(n=>n-1)
   const at=i=>({x:anchors[i][0],north:anchors[i][1]})
@@ -102,7 +104,14 @@ window.makeFieldGuide=function({map,busy,arrive,prime,stopAudio}){
     const same=mode==='sim'&&!picking&&route===course&&
       (course||target===+select.value&&(target<0||offset===+offsetSelect.value))
     el('walk-pin-fields').hidden=!!route
-    el('walk-route-note').hidden=!route
+    const note=el('walk-route-note')
+    note.hidden=!route
+    if(route){
+      const description=route.id==='stairs'?
+        '赤い鳥居から249段の急な石段を上り、本丸を経て乾門まで進みます。':
+        '西出構付近から散策路をたどります。'
+      write(note,description+'道筋と見学位置は推定で、現地未確認です。')
+    }
     el('walk-pick').hidden=!!route
     offsetSelect.disabled=+select.value===-1
     chain.disabled=!route&&(offsetSelect.disabled||+offsetSelect.value===30)
@@ -215,7 +224,7 @@ window.makeFieldGuide=function({map,busy,arrive,prime,stopAudio}){
       if(leg)return message(target<0?'起点に戻っています':points[target].name+'へ移動中')
       el('walk-next').disabled=true
       autoWalk=false
-      return message('城内一周を終えました')
+      return message(course.name+'を終えました')
     }
     const occupied=busy()
     const r=detector.update(fix,now,occupied)
@@ -258,7 +267,7 @@ window.makeFieldGuide=function({map,busy,arrive,prime,stopAudio}){
     if(course&&stage===course.legs.length-1){
       el('walk-next').disabled=true
       autoWalk=false
-      return message('本丸に着きました')
+      return message(points[target].name+'に着きました')
     }
     if(mode==='sim'&&autoWalk&&!occupied&&!leg&&target===r.index){
       const next=course?course.legs[stage+1]?.index:order[order.indexOf(target)+1]
@@ -421,7 +430,12 @@ window.makeFieldGuide=function({map,busy,arrive,prime,stopAudio}){
   }
   return {
     stop,
-    showTrail(id){trails.display(shinpuTrails.get(id),true)},
+    get trailId(){return trails.current?.id},
+    showTrail(id){
+      const selection=shinpuTrails.get(id)
+      changeTrail(selection)
+      trails.display(selection,true)
+    },
     mark(index){if(mode)detector.mark(index)},
     reset(){detector.reset()}
   }

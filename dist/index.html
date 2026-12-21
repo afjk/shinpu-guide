@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="style.css?v=15">
 <link rel="stylesheet" href="location-marker.css?v=17">
 <link rel="stylesheet" href="field.css?v=20">
-<link rel="stylesheet" href="trails.css?v=22">
+<link rel="stylesheet" href="trails.css?v=23">
 <link rel="stylesheet" href="guide-views.css?v=21">
 <link rel="stylesheet" href="profile.css?v=21">
 </head>
@@ -117,17 +117,21 @@
 </main>
 <dialog id="trails" aria-labelledby="trail-title">
   <div class="head"><h2 id="trail-title">散策路</h2><button id="trail-dismiss" aria-label="閉じる"><i data-icon="close"></i></button></div>
-  <p>西出構付近から始まる散策路を、地形に重ねて見られます。</p>
+  <p>朱色が散策路、白い丸が出発点です。</p>
   <button id="trail-loop" class="trail-option">
     <b>城内一周</b><span id="trail-loop-length"></span>
-    <small>乾門から帯郭を回り、丸馬出と大手を経て本丸へ。二の丸と井戸跡を通って戻ります。</small>
+    <small>西出構付近から乾門、帯郭、丸馬出を経て本丸へ。二の丸と井戸跡を通って戻ります。</small>
   </button>
   <button id="trail-short" class="trail-option">
     <b>本丸への近道</b><span id="trail-short-length"></span>
-    <small>乾門から井戸跡と二の丸を経て、本丸まで上がる片道です。</small>
+    <small>西出構付近から乾門、井戸跡、二の丸を経て本丸へ向かう片道です。</small>
+  </button>
+  <button id="trail-stairs" class="trail-option">
+    <b>藤武神社の石段から</b><span id="trail-stairs-length"></span>
+    <small>東の赤い鳥居から249段の急な石段を上り、神社と本丸へ。二の丸と井戸跡を経て乾門に抜けます。</small>
   </button>
   <div class="trail-caution"><b>現地未確認の参考図です</b>
-    <p>案内図と地形から推定した線です。駐車場から起点までは含みません。現地では掲示と通行規制に従ってください。</p>
+    <p>案内図と地形から推定した道筋です。駐車場までの道は含みません。現地では掲示と通行規制に従ってください。</p>
     <a href="https://www.nirasaki-kankou.jp/material/files/group/18/shinpujo.pdf#page=2" target="_blank" rel="noopener noreferrer">観光協会の徒歩順路を見る（PDF）</a>
   </div>
   <button id="trail-clear" hidden>散策路を非表示にする</button>
@@ -140,8 +144,9 @@
     <p>位置情報は使いません。青い点の動きや停止位置はテスト用です。</p>
     <label class="field-row">試す方法<select id="walk-course">
       <option value="">地点を指定</option><option value="loop">散策路・城内一周</option><option value="short">散策路・本丸への近道</option>
+      <option value="stairs">藤武神社の石段から</option>
     </select></label>
-    <p id="walk-route-note" hidden>西出構付近から推定した散策路をたどります。見学位置は仮設定で、現地未確認です。</p>
+    <p id="walk-route-note" hidden></p>
     <div id="walk-pin-fields">
     <label class="field-row">見どころ<select id="walk-stop"></select></label>
     <label class="field-row">ピンから<select id="walk-offset">
@@ -187,10 +192,13 @@
 <p>地図を指で動かすと、その案内中の自動移動が止まります。黄色い線は現在の三日月堀のくぼみや丸馬出の斜面をたどる目安です。</p>
 <p>「本丸と二の丸の高低差は？」と聞くと、白い破線に沿った現在の地形断面を表示します。ピン間を直線で測ったもので、縦横の縮尺は異なります。</p>
 <h3>散策路</h3>
-<p>地図の「散策路」で一周か近道を選べます。「散策路を見せて」「本丸への近道は？」と質問することもできます。朱色の線は観光協会の徒歩順路と資料館の散策記録をもとに、点群の地形に合わせて推定したものです。白い丸が起点です。距離は地図上の概算です。</p>
+<p>地図の「散策路」で城内一周、本丸への近道、藤武神社の石段からの3コースを選べます。「散策路を見せて」「本丸への近道は？」「石段のコースを見せて」と聞くこともできます。白い丸が出発点です。距離は地図上の概算です。</p>
+<p>朱色の線は観光協会の案内と資料館の散策記録を参考に、地形に合わせて推定しました。石段のコースは東の鳥居から乾門への片道です。急な石段では足元に注意し、画面の操作は平らな場所で立ち止まってからお願いします。</p>
 <p>北側の道の一部は地形データの範囲外です。駐車場から起点までの道や県道の横断位置は表示していません。現地の通行状況は未確認です。</p>
 <a href="https://www.nirasaki-kankou.jp/material/files/group/18/shinpujo.pdf#page=2" target="_blank" rel="noopener">韮崎市観光協会「新府城と七里岩」徒歩順路</a>
 <a href="https://niramin01.blog.fc2.com/blog-entry-521.html" target="_blank" rel="noopener">韮崎市民俗資料館「新府城跡を歩きました」散策コース</a>
+<a href="https://niramin01.blog.fc2.com/blog-entry-522.html" target="_blank" rel="noopener">韮崎市民俗資料館「新府城跡を歩きました」帯郭と藤武神社の石段</a>
+<a href="https://www.nirasaki-kankou.jp/event_schedule/event_info/8936.html" target="_blank" rel="noopener">韮崎市観光協会「お新府さん」249段の石段と神輿</a>
 <a href="https://niramin01.blog.fc2.com/blog-entry-523.html" target="_blank" rel="noopener">韮崎市民俗資料館「新府城跡を歩きました」大手から本丸・井戸跡へ</a>
 <h3>現地ガイド</h3>
 <p>ピンは解説の対象を示しています。ピンまで歩く必要はありません。見学路から「ここで聞く」で近くの見どころを選べます。候補にない場所も地図の番号や一覧から聞けます。通行や見学については現地の掲示に従ってください。</p>
@@ -279,5 +287,5 @@
 <label id="rewrite-setting" hidden><input type="checkbox" id="rewrite-auto">次の質問にも使う</label>
 <div id="rewrite-cleanup" hidden><button id="rewrite-off">モデルを停止</button><button id="rewrite-erase">保存データを削除</button></div>
 </dialog>
-<script src="points.js?v=22"></script><script src="dialogue.js?v=22"></script><script src="render.js"></script><script src="profile.js?v=22"></script><script src="guide-views.js?v=22"></script><script src="terrain.js?v=22"></script><script src="narration.js?v=22"></script><script src="microphone.js?v=22"></script><script src="semantic.js?v=22"></script><script src="qwen/phrases.js?v=22"></script><script src="rewrite.js?v=22"></script><script src="tour-stories.js?v=22"></script><script src="topic-questions.js?v=22"></script><script src="tour.js?v=22"></script><script src="conversation.js?v=22"></script><script src="geo.js?v=22"></script><script src="arrival.js?v=22"></script><script src="trails.js?v=22"></script><script src="field.js?v=22"></script><script src="app.js?v=22"></script>
+<script src="points.js?v=22"></script><script src="dialogue.js?v=22"></script><script src="render.js"></script><script src="profile.js?v=22"></script><script src="guide-views.js?v=23"></script><script src="terrain.js?v=22"></script><script src="narration.js?v=22"></script><script src="microphone.js?v=23"></script><script src="semantic.js?v=22"></script><script src="qwen/phrases.js?v=22"></script><script src="rewrite.js?v=22"></script><script src="tour-stories.js?v=22"></script><script src="topic-questions.js?v=22"></script><script src="tour.js?v=22"></script><script src="conversation.js?v=23"></script><script src="geo.js?v=22"></script><script src="arrival.js?v=22"></script><script src="trails.js?v=23"></script><script src="field.js?v=23"></script><script src="app.js?v=23"></script>
 </body></html>

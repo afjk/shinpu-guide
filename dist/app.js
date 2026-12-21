@@ -144,7 +144,7 @@ $('sound').onclick=()=>{
    if(!$('chat').hidden)$('log').lastElementChild.querySelector('.replay')?.click()
  }
 }
-const talk=makeConversation({guide,phrases:shinpuPhrases})
+const talk=makeConversation({guide,phrases:shinpuPhrases,currentTrail:()=>field.trailId})
 $('start-stay').onclick=()=>ask(shinpuQuestions['0.duration'])
 $('start-moat').onclick=()=>ask(shinpuQuestions['6.intro'])
 const map=makeMap($('map'),selectPoint)

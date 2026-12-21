@@ -8,12 +8,12 @@ const scripts=['points','dialogue','qwen/phrases','tour-stories','topic-question
   const filename='../dist/'+name+'.js'
   return new Script(readFileSync(new URL(filename,import.meta.url),'utf8'),{filename})
 })
-function visit(pin=0){
+function visit(pin=0,trail=null){
   const box=createContext({})
   box.window=box
   for(const script of scripts)script.runInContext(box)
   assert.equal(box.points.length,15)
-  const tour=box.makeConversation({guide:box.guide,phrases:box.shinpuPhrases})
+  const tour=box.makeConversation({guide:box.guide,phrases:box.shinpuPhrases,currentTrail:()=>trail})
   const first=pin?tour.select(pin-1):null
   function ask(text){
     const {reply}=tour.plan(text)
@@ -34,6 +34,31 @@ const errors=[]
   assert.equal(ask('もう一度').replay,true)
   assert.match(ask('井戸跡は何番？').text,/15番/)
   assert.match(ask('この散策路は通ってもいい？').text,/現地の案内表示/)
+}
+{
+  const {ask}=visit()
+  for(const q of ['藤武神社への階段からのルートは無いかな？','石段のコースを見せて',
+      '階段からのルートを見せて','藤武神社の石段から','赤い鳥居からのコースは？']){
+    const r=ask(q)
+    assert.equal(r.trail,'stairs')
+    assert.match(r.text,/249段.*乾門.*600メートル.*未確認/)
+  }
+  assert.match(ask('今、石段を上ってもいい？').text,/現地の案内表示/)
+  assert.equal(ask('藤武神社を見たい').index,10)
+  assert.match(ask('石段は何段？').text,/249段.*おみこし/)
+  assert.match(ask('勝頼も石段を上ったの？').text,/勝頼の時代.*ありません/)
+  assert.doesNotMatch(visit(11,'loop').first.text,/249段/)
+  for(const choice of visit(11,'stairs').first.suggestions){
+    const {first,ask}=visit(11,'stairs')
+    assert.equal(first.view,'stairs')
+    assert.match(first.text,/249段.*勝頼も/)
+    assert.match(first.source,/249段/)
+    const answer=ask(choice)
+    assert.match(answer.text,/勝頼の時代.*お参り/)
+    assert.equal(ask('もう一度').text,answer.text)
+    assert.match(ask('何段あるの？').text,/249段/)
+    assert.equal(ask('本丸を見たい').index,0)
+  }
 }
 function check(name,fn){
   try{fn()}catch(error){errors.push(name+' — '+error.message)}

@@ -225,7 +225,7 @@ setImmediate(()=>{
    assert.equal(map.present(gate,true,sound,true),undefined);flush();assert(hasLine())
  }
  map.present(gate,true,true,false);flush();assert(!hasLine())
- for(const route of [shinpuTrails.loop,shinpuTrails.short]){
+ for(const route of shinpuTrails.courses){
    map.setTrail(route.path,true);flush()
    assert.equal(get('trail-layer').getAttribute('hidden'),undefined)
    const line=get('trail-path').getAttribute('d')

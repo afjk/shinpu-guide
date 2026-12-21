@@ -96,6 +96,7 @@ if(!isMainThread){
     worker.postMessage({type:'cancel',id:cancelled})
     await synth('次は、乾門に移ります。')
     await synth('七里岩をご覧ください。')
+    await synth('藤武神社の石段は249段です。武田勝頼も、この石段を上ったと思いますか？')
     console.log('6 voices/tones, novel text, playback headroom, cancel and restart OK')
   }finally{
     await messages.return()
