@@ -12,9 +12,19 @@ if(!isMainThread){
   const dist=new URL('../dist/',import.meta.url)
   const assets=['search/ort.wasm','vincent/model.onnx','vincent/voice.bin',
     'en-asr/encoder_model_quantized.onnx','en-asr/decoder_model_merged_quantized.onnx','en-asr/vocab.json']
+  let decoderRequests=0
   globalThis.fetch=async (url,options)=>{
     assert.equal(options.mode,'same-origin')
     assert(assets.some(name=>url.href===new URL(name,dist).href))
+    if(workerData==='en-asr'&&url.pathname.endsWith('/decoder_model_merged_quantized.onnx')){
+      // A failed initial request must be retried once without reusing the HTTP cache.
+      if(++decoderRequests===1){
+        assert.equal(options.cache,undefined)
+        return new Response(null,{status:503})
+      }
+      assert.equal(decoderRequests,2)
+      assert.equal(options.cache,'reload')
+    }
     return new Response(readFileSync(url))
   }
   await import(new URL(workerData+'/worker.mjs',dist))
@@ -69,6 +79,6 @@ if(!isMainThread){
       assert.match(result.text,pattern)
       console.log('Local English transcription:',result.text)
     }
-    console.log('Vincent to Moonshine: silence, invalid PCM, cancellation, names, numbers and comparisons OK')
+    console.log('Vincent to Moonshine: transient model fetch recovery, silence, invalid PCM, cancellation, names, numbers and comparisons OK')
   }finally{await Promise.all([asr.close(),tts.close()])}
 }

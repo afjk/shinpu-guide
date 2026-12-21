@@ -8,14 +8,30 @@ const hashes={
   'decoder_model_merged_quantized.onnx':'eed87831c3a6103534aae7d47a5d485025c659a1323901513961c39fe8a1a367',
   'vocab.json':'608ca83fc874507e0ff72d0505dc39d9cc95b100e0ce979dbc1625aedd94b532'
 }
+const assetCodes={
+  '../search/ort.wasm':'EnglishRuntime',
+  'encoder_model_quantized.onnx':'EnglishEncoder',
+  'decoder_model_merged_quantized.onnx':'EnglishDecoder',
+  'vocab.json':'EnglishVocab'
+}
+class AsrLoadError extends Error {
+  constructor(code,cause){super(code,{cause});this.code=code}
+}
 async function read(file){
-  const response=await fetch(new URL(file,import.meta.url),{mode:'same-origin'})
-  if(!response.ok)throw Error('Missing English ASR asset')
-  const bytes=new Uint8Array(await response.arrayBuffer())
-  const digest=await crypto.subtle.digest('SHA-256',bytes)
-  const hash=Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('')
-  if(hash!==hashes[file])throw Error('Invalid English ASR asset')
-  return bytes
+  let last
+  for(let attempt=0;attempt<2;attempt++){
+    const options={mode:'same-origin',...(attempt?{cache:'reload'}:{})}
+    try{
+      const response=await fetch(new URL(file,import.meta.url),options)
+      if(!response.ok)throw new AsrLoadError(assetCodes[file]+'HTTP'+response.status)
+      const bytes=new Uint8Array(await response.arrayBuffer())
+      const digest=await crypto.subtle.digest('SHA-256',bytes)
+      const hash=Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('')
+      if(hash!==hashes[file])throw new AsrLoadError(assetCodes[file]+'Integrity')
+      return bytes
+    }catch(error){last=error}
+  }
+  throw new AsrLoadError(last?.code||assetCodes[file]+'Fetch',last)
 }
 
 // SentencePiece-style spaces and UTF-8 byte fallback for the pinned tokenizer.
@@ -48,16 +64,27 @@ function looping(tokens){
 }
 
 async function load(){
-  const [runtime,enc,dec,json]=await Promise.all(Object.keys(hashes).map(read))
+  // Avoid holding both downloaded model buffers while WASM starts on mobile.
+  const json=await read('vocab.json')
   const pieces=JSON.parse(new TextDecoder().decode(json))
   ort.env.wasm.numThreads=1
   ort.env.wasm.proxy=false
-  ort.env.wasm.wasmBinary=runtime
+  ort.env.wasm.wasmBinary=await read('../search/ort.wasm')
   const options={executionProviders:['wasm']}
-  const encoder=await ort.InferenceSession.create(enc,options)
-  ort.env.wasm.wasmBinary=undefined
-  const decoder=await ort.InferenceSession.create(dec,options)
-  return {encoder,decoder,pieces}
+  let encoder
+  try{
+    const enc=await read('encoder_model_quantized.onnx')
+    encoder=await ort.InferenceSession.create(enc,options)
+  }catch(error){throw error instanceof AsrLoadError?error:new AsrLoadError('EnglishEncoderInit',error)}
+  finally{ort.env.wasm.wasmBinary=undefined}
+  try{
+    const dec=await read('decoder_model_merged_quantized.onnx')
+    const decoder=await ort.InferenceSession.create(dec,options)
+    return {encoder,decoder,pieces}
+  }catch(error){
+    try{await encoder.release()}catch{}
+    throw error instanceof AsrLoadError?error:new AsrLoadError('EnglishDecoderInit',error)
+  }
 }
 
 export async function initialize(){

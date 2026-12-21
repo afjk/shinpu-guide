@@ -200,7 +200,7 @@ window.makeVoiceInput=function({ask,silence,note,prime,prepareSearch,started,tra
   function startEngine(s){
     if(engine)return true
     try{
-      const w=engine=en?new Worker('en-asr/worker.mjs?v=1',{type:'module'}):
+      const w=engine=en?new Worker('en-asr/worker.mjs?v=2',{type:'module'}):
         new Worker('asr/worker.js?v=24',{type:'module'})
       w.ready=false
       w.onerror=w.onmessageerror=()=>{
@@ -217,7 +217,7 @@ window.makeVoiceInput=function({ask,silence,note,prime,prepareSearch,started,tra
         }
         if(data.type==='error'&&data.id==null){
           resetEngine(w)
-          if(session)fail(session,'model','ModelLoadError')
+          if(session)fail(session,'model',en&&typeof data.code==='string'&&/^English(?:Runtime|Encoder|Decoder|Vocab)(?:HTTP[1-5][0-9]{2}|Integrity|Fetch|Init)$/.test(data.code)?data.code:'ModelLoadError')
           return
         }
         if(session?.phase!=='transcribing'||session.id!==data.id)return

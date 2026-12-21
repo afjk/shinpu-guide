@@ -1,11 +1,14 @@
-import {initialize} from './moonshine.mjs?v=1'
+import {initialize} from './moonshine.mjs?v=2'
 import {guideTerms} from './terms.mjs?v=1'
 
 // Only a single decoder runs at a time. Stop and pin changes invalidate
 // a pending decode, including requests waiting for the initial download.
 let current=null, running=false
 const ready=initialize()
-ready.then(()=>self.postMessage({type:'ready'}),()=>self.postMessage({type:'error'}))
+ready.then(()=>self.postMessage({type:'ready'}),error=>{
+  const code=error?.code
+  self.postMessage({type:'error',code:typeof code==='string'&&/^English(?:Runtime|Encoder|Decoder|Vocab)(?:HTTP[1-5][0-9]{2}|Integrity|Fetch|Init)$/.test(code)?code:'ModelLoadError'})
+})
 
 async function drain(){
   if(running)return
