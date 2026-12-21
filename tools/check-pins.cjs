@@ -326,7 +326,9 @@ async function checkLayers(){
    assert.equal(get('trail-layer').getAttribute('hidden'),undefined)
    checkProjection();last=null;checkNumbers()
  }
- expectLayer('relief')
+ expectLayer('garden','summer')
+ await switchTo('garden','relief')
+ await switchTo('garden','garden','summer')
  await switchTo('photo','photo')
  await switchTo('garden','garden','summer')
  for(const season of ['winter','spring','summer','autumn'])await switchTo('season-'+season,'garden',season)
@@ -345,12 +347,18 @@ async function checkLayers(){
  expectLayer('garden','summer')
  createMap('?map=invalid&season=winter')
  await settle()
+ expectLayer('garden','winter')
+ createMap('?map=relief')
+ await settle()
  expectLayer('relief')
+ createMap('?route=stairs')
+ await settle()
+ expectLayer('garden','summer')
  // Verify the last millisecond of the old season and midnight in Japan.
  for(const [i,month] of ['03','06','09','12'].entries()){
    const midnight=Date.parse('2026-'+month+'-01T00:00:00+09:00')
    for(const [when,season] of [[midnight-1,seasons.at(i-1)],[midnight,seasons[i]]]){
-     createMap('?map=garden',when)
+     createMap('',when)
      await settle()
      expectLayer('garden',season)
    }

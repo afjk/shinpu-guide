@@ -28,7 +28,7 @@ window.makeMap=function(el,onSelect){
    seasonButtons.forEach((b,i)=>setPressed(b,seasons[i]===name))
  }
  selectSeason(seasons.includes(params.get('season'))?params.get('season'):seasons[Math.floor(month/3)%4])
- if(params.get('map')==='garden')setPressed(buttons[3],true)
+ setPressed(buttons[3],params.get('map')!=='relief')
  let illustrate
  const status=document.getElementById('map-status')
  const retry=document.getElementById('retry')

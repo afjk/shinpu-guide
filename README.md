@@ -8,7 +8,9 @@
 
 ## 絵地図で四季を見る
 
-地図右上の「絵地図」で、現在の新府城跡をイラスト風の立体地図に切り替えられます。等高線、1 m・0.5 m の地形格子、散策路も一緒に使えます。初期表示は日本時間の季節（春は3〜5月、夏は6〜8月、秋は9〜11月、冬は12〜2月）に合わせています。地図下の4つのボタンで切り替えられるほか、[春](https://afjk.github.io/shinpu-guide/?map=garden&season=spring)・[夏](https://afjk.github.io/shinpu-guide/?map=garden&season=summer)・[秋](https://afjk.github.io/shinpu-guide/?map=garden&season=autumn)・[冬](https://afjk.github.io/shinpu-guide/?map=garden&season=winter)を指定したリンクでも開けます。
+最初に、現在の新府城跡を描いた立体の「絵地図」が開きます。右上の「絵地図」を押すと[陰影図](https://afjk.github.io/shinpu-guide/?map=relief)に切り替わり、もう一度押すと絵地図に戻ります。等高線、1 m・0.5 m の地形格子、散策路も一緒に使えます。
+
+木々の色は日本時間の季節（春は3〜5月、夏は6〜8月、秋は9〜11月、冬は12〜2月）に合わせています。地図下の4つのボタンで切り替えられるほか、[春](https://afjk.github.io/shinpu-guide/?map=garden&season=spring)・[夏](https://afjk.github.io/shinpu-guide/?map=garden&season=summer)・[秋](https://afjk.github.io/shinpu-guide/?map=garden&season=autumn)・[冬](https://afjk.github.io/shinpu-guide/?map=garden&season=winter)を指定したリンクでも開けます。
 
 山梨県の点群から作った地形に、道や水面を描き、藤武神社や鳥居を簡略化して配置しています。樹木の密度は航空写真と森林の範囲から推定し、土塁や堀が見えるように調整しました。木の位置・本数・季節の彩りはイメージです。築城当時の復元や現地の経路案内には使えません。
 
