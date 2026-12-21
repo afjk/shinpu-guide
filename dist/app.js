@@ -24,14 +24,12 @@ const note=t=>$('note').textContent=t
 const player=$('player'), testButton=$('test-audio')
 const english=window.guideLang==='en'
 const castleName=english?'Shinpu Castle':'新府城跡'
-// Old English settings only offered system voices. Start the new menu on Vincent once.
-const voiceKey=english?'shinpu.en.voice.v2':'shinpu.voice'
+const voiceKey='shinpu.voice'
 const toneKey=english?'shinpu.en.speed':'shinpu.tone'
 const voiceTest=english?'Welcome to Shinpu Castle. '+window.englishCards['0.intro']:'新府城跡へようこそ。気になる場所を選んでください。'
 const audioState=()=>({...narration.snapshot(),mic:voiceInput.active,continuous:voiceInput.continuous,auto,hidden:document.hidden})
 const trace=window.makeAudioLog?.(audioState)
 const narration=(english?makeEnglishNarration:makeNarration)({
- voicesChanged:refreshEnglishVoices,
  player,status:$('engine-status'),continuous:()=>voiceInput.continuous,trace,
  timing(ms,total){
    $('tts-delay').textContent=english?'Started in '+ms+' ms':'再生まで 約'+ms+' ms'
@@ -52,24 +50,14 @@ const toneHints=english?{
 }
 let narrator=english?'vincent':'yamato',tone=english?'standard':'soft',lastAnswer=''
 try{
- const savedVoice=localStorage.getItem(voiceKey)
  const savedTone=localStorage.getItem(toneKey)
- if(english?savedVoice:voiceOptions.some(b=>b.dataset.voice===savedVoice))narrator=savedVoice
+ if(!english){
+   const savedVoice=localStorage.getItem(voiceKey)
+   if(voiceOptions.some(b=>b.dataset.voice===savedVoice))narrator=savedVoice
+ }
  if(toneOptions.some(b=>b.dataset.tone===savedTone))tone=savedTone
 }catch{}
-function refreshEnglishVoices(list){
- const select=$('english-voice')
- select.hidden=false
- select.replaceChildren(new Option('Vincent (US) · Guide voice','vincent'))
- for(const item of list)select.add(new Option(item.name+' ('+item.lang+')',item.voiceURI))
- select.value=list.some(item=>item.voiceURI===narrator)?narrator:'vincent'
- select.disabled=!list.length
-}
-if(english){
- narration.prepare(narrator)
- refreshEnglishVoices(narration.voices())
- $('english-voice').onchange=e=>choose(e.target.value,tone)
-}
+if(english)narration.prepare()
 const example=()=>$('chat').hidden||!lastAnswer?voiceTest:lastAnswer
 function updateVoice(){
  for(const b of voiceOptions)b.setAttribute('aria-pressed',b.dataset.voice===narrator)
@@ -83,8 +71,7 @@ function picker(open,stopTest=true){
  if(open){
    if(voiceInput.continuous){stopListening();silence()}
    const inChat=!$('chat').hidden&&lastAnswer
-   if(english)refreshEnglishVoices(narration.voices())
-   $('voice-hint').textContent=english?(inChat?'Choose a voice or speed to replay the last answer.':'Choose a voice or speed to hear a welcome message.'):inChat?'同じ案内を、選んだ声で聞き比べられます。':'話者や声質を選ぶと、あいさつが流れます。'
+   $('voice-hint').textContent=english?(inChat?'Choose a reading speed to replay the last answer.':'Choose a reading speed to hear a welcome message.'):inChat?'同じ案内を、選んだ声で聞き比べられます。':'話者や声質を選ぶと、あいさつが流れます。'
  }
 }
 $('choose-voice').onclick=()=>picker($('voice-panel').hidden)
@@ -94,10 +81,10 @@ document.addEventListener('click',e=>{
 })
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('voice-panel').hidden)$('close-voices').click()})
 function choose(speaker,style){
- narrator=speaker
+ narrator=english?'vincent':speaker
  tone=style
  try{
-   localStorage.setItem(voiceKey,narrator)
+   if(!english)localStorage.setItem(voiceKey,narrator)
    localStorage.setItem(toneKey,tone)
  }catch{}
  updateVoice()

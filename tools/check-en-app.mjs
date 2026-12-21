@@ -30,8 +30,10 @@ class Element extends EventTarget {
   blur(){}
 }
 
-function mount(query,language='ja-JP',saved,onlyLanguage=false) {
+function mount(query,language='ja-JP',saved,onlyLanguage=false,device={}) {
   const elements=[],ids=new Map(),settings=new Map([['shinpu.lang',saved],['shinpu.voice','yamato']])
+  if(device.savedVoice)settings.set('shinpu.en.voice.v2',device.savedVoice)
+  if(device.savedTone)settings.set('shinpu.en.speed',device.savedTone)
   for(const [,tag,body] of html.matchAll(/<([a-z][^<>]*)>([^<]*)/g)){
     const el=new Element()
     el.hidden=/\bhidden\b/.test(tag)
@@ -57,16 +59,18 @@ function mount(query,language='ja-JP',saved,onlyLanguage=false) {
   })
   const box=createContext({
     URL,URLSearchParams,location,navigator:{language},document:doc,
+    speechSynthesis:device.synth,Worker:device.worker,
+    SpeechSynthesisUtterance:class{constructor(text){this.text=text}},
     localStorage:{getItem:k=>settings.get(k),setItem:(k,v)=>settings.set(k,v)},
     addEventListener:env.addEventListener.bind(env),requestAnimationFrame:fn=>fn(),
     Option:class {constructor(label,value){this.label=label;this.value=value}},
-    setTimeout,clearTimeout,performance
+    setTimeout,clearTimeout,clearInterval,performance
   })
   box.window=box
   const run=file=>runInContext(source(file),box,{filename:file})
   run(scripts[0])
   const result={box,newURL:()=>newURL,settings,get,lang:doc.documentElement.lang,
-    presented:()=>presented}
+    presented:()=>presented,has:id=>ids.has(id),tones:()=>elements.filter(e=>e.dataset.tone)}
   if(onlyLanguage)return result
   for(const file of scripts.slice(1)){
     if(file==='app.js'){
@@ -131,13 +135,40 @@ assert.equal(shared.get('walk-trial').hidden,true)
 assert.equal(shared.get('feedback').hidden,true)
 assert.equal(shared.get('walk').open,undefined)
 assert.equal(shared.get('language').lang,'ja')
-assert.equal(shared.get('english-voice').value,'vincent')
-assert.match(shared.get('english-voice').children[0].label,/Vincent/)
-assert.equal(shared.get('english-voice').disabled,true,'Only Vincent is available without installed voices')
+assert.equal(shared.get('english-narrator').hidden,false)
+assert(!shared.has('device-voices')&&!shared.has('english-voice'))
 shared.get('mic').click()
 assert.equal(shared.get('agree').textContent,'Use microphone')
 assert.equal(shared.get('agree').hidden,false)
 shared.get('agree').click()
 assert.equal(shared.get('agree').hidden,true)
 assert.match(shared.get('voice-copy').textContent,/keyboard/)
-console.log('English page boot, language priorities, pin links, field simulation, trails, text and mic fallback OK')
+
+// Ignore a saved legacy system voice even when macOS provides many choices.
+// Keep the user's saved speed and Japanese preferences.
+let voiceAccess=0,request,worker
+const synth={
+  getVoices(){voiceAccess++;return Array.from({length:60},(_,i)=>({voiceURI:'local-'+i,lang:'en-US',localService:true}))},
+  addEventListener(){voiceAccess++},speak(){voiceAccess++},cancel(){voiceAccess++}
+}
+class Worker{
+  constructor(url){assert.match(url,/vincent\/worker/);worker=this}
+  postMessage(data){if(data.type==='speak')request=data}
+}
+const mac=mount('?lang=en','en-US',null,false,{synth,worker:Worker,savedVoice:'local-52',savedTone:'soft'})
+worker.onmessage({data:{type:'ready'}})
+mac.get('choose-voice').click()
+assert(!mac.has('device-voices')&&!mac.has('english-voice'))
+assert.equal(mac.get('english-narrator').hidden,false)
+assert.equal(mac.tones().find(b=>b.dataset.tone==='soft')['aria-pressed'],'true')
+mac.get('test-audio').click()
+assert.equal(request.voice,'vincent')
+assert.equal(request.tone,'soft')
+mac.tones().find(b=>b.dataset.tone==='clear').click()
+assert.equal(request.voice,'vincent')
+assert.equal(request.tone,'clear')
+assert.equal(mac.settings.get('shinpu.en.speed'),'clear')
+assert.equal(mac.settings.get('shinpu.voice'),'yamato')
+assert.equal(voiceAccess,0)
+mac.get('close-voices').click()
+console.log('English page boot, language priorities, pin links, field simulation, trails, text, Vincent-only voice and mic fallback OK')
