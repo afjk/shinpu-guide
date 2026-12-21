@@ -6,8 +6,9 @@ License for the model, voice packs and bundled G2P data – Apache License 2.0
 See LICENSE.txt in this directory.
 
 model.onnx is the unmodified kitten_tts_2_nano_en.onnx (English int8).
-voice.bin contains only the Vincent array extracted from voices_en.npz.
-The raw values are unchanged. The other voices and archive headers are omitted.
+voice.bin, eleanor.bin and iris.bin contain the Vincent, Eleanor and Iris arrays
+extracted from voices_en.npz. The raw values are unchanged. Other voices and
+archive headers are omitted. Each array is loaded only when that voice is used.
 English phonemization uses vocab.json and a subset of g2p/cmu_misaki_us.json,
 with custom pronunciations for the guide.
 

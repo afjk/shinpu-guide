@@ -10,7 +10,11 @@ const base = 'https://huggingface.co/KittenML/kitten-tts-2-nano/resolve/' + revi
 const output = new URL('../dist/vincent/', import.meta.url)
 const modelHash = '3a63a18b3f5cb1dbd99d7f53cb60fdb995e23a21e98d21f9f32d378668dab98e'
 const voicesHash = '8dd673489b0130f23dd32d8c8b7cd49cf454cad029eaa6f0cd8c0f386c374e3e'
-const vincentHash = '888b7de4d8a3dae9e18769e07e7ef6538744d15357b8354d93c75ec9e5c3deb0'
+const speakers = [
+  ['vincent', 'voice.bin', '888b7de4d8a3dae9e18769e07e7ef6538744d15357b8354d93c75ec9e5c3deb0'],
+  ['eleanor', 'eleanor.bin', 'cca177d4d7bef09533f45fe64c9fbc3f1a0e071bd64095fec4d0dec07111427e'],
+  ['iris', 'iris.bin', 'f50e7fd4853dc02f67540d87dbdabf9944d77e2dac79504e6a12ca68b36abb0b']
+]
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex')
 
 async function download(name) {
@@ -35,16 +39,16 @@ async function source(name, expected) {
 }
 
 // The verified NPZ stores an uncompressed NumPy v1 array for each voice.
-// Read only Vincent's 510 rows of 256 little-endian float32 values.
-function extractVincent(pack) {
-  const name = 'vincent.npy'
+// Read the chosen speaker's 510 rows of 256 little-endian float32 values.
+function extractVoice(pack, speaker, expected) {
+  const name = speaker + '.npy'
   const entry = pack.indexOf(name) - 30
   if (entry < 0 || pack.readUInt32LE(entry) !== 0x04034b50 || pack.readUInt16LE(entry + 8) !== 0)
-    throw Error('Expected a stored vincent.npy entry')
+    throw Error('Expected a stored ' + name + ' entry')
   const npy = entry + 30 + name.length + pack.readUInt16LE(entry + 28)
   const start = npy + 10 + pack.readUInt16LE(npy + 8)
   const voice = pack.subarray(start, start + 510 * 256 * 4)
-  if (sha256(voice) !== vincentHash) throw Error('Unexpected Vincent table')
+  if (sha256(voice) !== expected) throw Error('Unexpected ' + speaker + ' table')
   return voice
 }
 
@@ -56,14 +60,15 @@ async function ready(name, expected) {
   }
 }
 
-if (process.env.KITTEN_DIR || !await ready('model.onnx', modelHash) || !await ready('voice.bin', vincentHash)) {
+const assetsReady = await Promise.all([ready('model.onnx', modelHash), ...speakers.map(([,name,hash])=>ready(name,hash))])
+if (process.env.KITTEN_DIR || !assetsReady.every(Boolean)) {
   const [model, pack] = await Promise.all([
     source('kitten_tts_2_nano_en.onnx', modelHash),
     source('voices_en.npz', voicesHash)
   ])
-  const voice = extractVincent(pack)
+  const voices = speakers.map(([speaker,name,hash])=>[name,extractVoice(pack,speaker,hash)])
   await mkdir(output, {recursive: true})
   await writeFile(new URL('model.onnx', output), model)
-  await writeFile(new URL('voice.bin', output), voice)
+  for (const [name,voice] of voices) await writeFile(new URL(name, output), voice)
 }
-console.log('Verified Kitten TTS 2 Nano English int8 and Vincent voice')
+console.log('Verified Kitten TTS 2 Nano English int8 and 3 English voice tables')

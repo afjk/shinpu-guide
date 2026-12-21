@@ -1,4 +1,4 @@
-// Vincent, Kitten TTS 2 Nano (en, INT8). Only static same-origin files are fetched.
+// Kitten TTS 2 Nano (en, INT8). Only static same-origin files are fetched.
 // Run in one worker so that map gestures and the audio clock stay independent.
 import * as ort from '../search/ort.js'
 import {tokenize} from './phonemes.mjs?v=1'
@@ -12,16 +12,30 @@ async function read(file) {
   return new Uint8Array(await response.arrayBuffer())
 }
 async function initialize(){
-  const [runtime,weights,voice]=await Promise.all([
-    read('../search/ort.wasm'),read('model.onnx'),read('voice.bin')
-  ])
-  if(voice.length!==510*256*4||weights.length!==17364795)throw Error('Incomplete voice')
+  const [runtime,weights]=await Promise.all([read('../search/ort.wasm'),read('model.onnx')])
+  if(weights.length!==17364795)throw Error('Incomplete model')
   ort.env.wasm.numThreads=1
   ort.env.wasm.proxy=false
   ort.env.wasm.wasmBinary=runtime
   const session=await ort.InferenceSession.create(weights,{executionProviders:['wasm']})
   ort.env.wasm.wasmBinary=undefined
-  return {session,styles:new Float32Array(voice.buffer)}
+  return session
+}
+const files=new Map([['vincent','voice.bin'],['eleanor','eleanor.bin'],['iris','iris.bin']])
+const stylesBySpeaker=new Map()
+function loadStyles(speaker){
+  const key=files.has(speaker)?speaker:'vincent'
+  if(!stylesBySpeaker.has(key)){
+    const loading=read(files.get(key)).then(bytes=>{
+      if(bytes.length!==510*256*4)throw Error('Incomplete voice')
+      return new Float32Array(bytes.buffer)
+    }).catch(error=>{
+      stylesBySpeaker.delete(key) // permit retry after a failed fetch
+      throw error
+    })
+    stylesBySpeaker.set(key,loading)
+  }
+  return stylesBySpeaker.get(key)
 }
 async function render({session,styles},tokens,speed,first){
   const n=tokens.length
@@ -58,7 +72,8 @@ const model=initialize()
 model.then(()=>self.postMessage({type:'ready'}),()=>self.postMessage({type:'error'}))
 const yieldTask=()=>new Promise(resolve=>setTimeout(resolve,0))
 async function speak(job){
-  const voice=await model
+  const [session,styles]=await Promise.all([model,loadStyles(job.voice)])
+  const voice={session,styles}
   if(job!==current)return
   const lines=job.text.trim().replace(/(\S+[.?!])\s+(?=[A-Z0-9“])/g,
     (match,word)=>word==='Mt.'?match:word+'\n').split(/\n+/).filter(Boolean)
@@ -95,6 +110,7 @@ async function drain(){
   running=false
 }
 self.onmessage=({data})=>{
+  if(data.type==='prepare')loadStyles(data.voice).catch(()=>{})
   if(data.type==='cancel'&&current?.id===data.id)current=null
   if(data.type==='speak'){current=data;drain()}
 }

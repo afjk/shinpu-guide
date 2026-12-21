@@ -1,6 +1,8 @@
 #language{margin-left:auto;padding:0 10px;min-width:46px;color:var(--green);text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
 #voices{margin-left:0}
-#english-narrator{padding:12px;text-align:center;border-radius:12px;border:1px solid var(--rule);background:#edf4ed}
+#english-narrator{gap:6px}
+#english-narrator button{font-size:14px;height:60px;min-width:0}
+#english-narrator button[aria-pressed=true]::after{right:8px;top:7px;width:4px;height:7px}
 html:lang(en) :is(h1,h2,.strap,.eyebrow,.topic small){letter-spacing:normal}
 html:lang(en) #list{grid-template-columns:repeat(2,minmax(0,1fr))}
 html:lang(en) #list button{padding:4px 7px;gap:6px;font-size:14px;text-align:left;line-height:1.15}

@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="guide-views.css?v=21">
 <link rel="stylesheet" href="profile.css?v=21">
 <link rel="stylesheet" href="diorama.css?v=26">
-<link rel="stylesheet" href="language.css?v=3">
+<link rel="stylesheet" href="language.css?v=4">
 </head>
 <body>
 <header>
@@ -21,8 +21,12 @@
 <button id="choose-voice" aria-controls="voice-panel" aria-expanded="false" data-en="Voice">声を選ぶ<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
 <section id="voice-panel" hidden aria-label="ガイドの声" data-en-aria-label="Guide voice">
 <div class="speaker-head"><b data-en="Guide voice">ガイドの声</b><button id="close-voices" aria-label="声の選択を閉じる" data-en-aria-label="Close voice settings"><i data-icon="close"></i></button></div>
-<p id="voice-hint" data-en="Choose a reading speed to hear a welcome message.">話者や声質を選ぶと、あいさつが流れます。</p>
-<p id="english-narrator" data-en-only hidden><b>Vincent</b> · US English</p>
+<p id="voice-hint" data-en="Choose a voice or speed to hear a welcome message.">話者や声質を選ぶと、あいさつが流れます。</p>
+<div id="english-narrator" data-en-only hidden class="speaker-options" role="group" aria-label="Narrator">
+<button data-voice="vincent" aria-pressed="true"><span>Vincent</span><small>Male</small></button>
+<button data-voice="eleanor" aria-pressed="false"><span>Eleanor</span><small>Female</small></button>
+<button data-voice="iris" aria-pressed="false"><span>Iris</span><small>Female</small></button>
+</div>
 <div data-ja-only class="speaker-options" role="group" aria-label="話者">
 <button data-voice="mio" aria-pressed="false"><span>みお</span><small>高めの声</small></button>
 <button data-voice="yamato" aria-pressed="true"><span>やまと</span><small>低めの声</small></button>
@@ -36,7 +40,7 @@
 <p id="tone-hint" aria-live="polite" data-en="Normal reading speed.">少し低めで、穏やかな響きです。</p>
 <button id="test-audio" data-en="Preview">音声テスト</button>
 <button id="recover-audio" data-en="Reset and replay">音声を復旧して再生</button>
-<div class="synthesis"><span id="engine-status" role="status" data-en="Vincent">音声合成を準備中…</span><span id="tts-delay"></span></div>
+<div class="synthesis"><span id="engine-status" role="status" data-en="Kitten TTS">音声合成を準備中…</span><span id="tts-delay"></span></div>
 <p id="reply-delay" hidden></p>
 </section>
 </div>
@@ -280,7 +284,7 @@
 </div>
 <div data-en-only hidden>
 <h3>English audio and questions</h3>
-<p>Vincent reads the guide on your device. The first load downloads about 33 MB. Under Voice you can change the reading speed. If audio is unavailable, choose Reset and replay, or read the guide on screen.</p>
+<p>Kitten TTS reads the guide on your device. The first load downloads about 33 MB. Under Voice you can choose Vincent, Eleanor or Iris and change the reading speed. Each new voice downloads about 0.52 MB when selected. If audio is unavailable, choose Reset and replay, or read the guide on screen.</p>
 <a href="vincent/NOTICE.txt" target="_blank" rel="noopener">Kitten TTS 2 Nano · voice credits</a>
 <p>Tap the microphone for one question or Chat for a conversation. Allow access, then speak when you see “Listening”. English recognition runs on your device. The first use downloads about 29 MB of speech data. Try “Tell me about number eleven” or “Compare five and six”. To finish, say “Goodbye” or tap End chat. You can also type a question or use your keyboard’s dictation, which follows your device’s privacy settings.</p>
 <a href="en-asr/NOTICE.txt" target="_blank" rel="noopener">Moonshine Tiny · speech recognition credits</a>
@@ -340,8 +344,8 @@
 <script src="language.js?v=1"></script>
 <script src="points.js?v=22"></script><script src="dialogue.js?v=22"></script>
 <script src="landmarks.js?v=24"></script><script src="canopy.js?v=24"></script><script src="shrine.js?v=24"></script><script src="diorama.js?v=25"></script><script src="mini-software.js?v=24"></script><script src="render.js?v=24"></script>
-<script src="profile.js?v=29"></script><script src="guide-views.js?v=29"></script><script src="terrain.js?v=29"></script><script src="narration.js?v=29"></script><script src="microphone.js?v=29"></script><script src="semantic.js?v=22"></script><script src="qwen/phrases.js?v=22"></script><script src="rewrite.js?v=22"></script><script src="tour-stories.js?v=22"></script><script src="topic-questions.js?v=22"></script>
-<script src="en-cards.js?v=1"></script><script src="en-conversation.js?v=1"></script><script src="en-speech.js?v=4"></script>
+<script src="profile.js?v=29"></script><script src="guide-views.js?v=29"></script><script src="terrain.js?v=29"></script><script src="narration.js?v=30"></script><script src="microphone.js?v=29"></script><script src="semantic.js?v=22"></script><script src="qwen/phrases.js?v=22"></script><script src="rewrite.js?v=22"></script><script src="tour-stories.js?v=22"></script><script src="topic-questions.js?v=22"></script>
+<script src="en-cards.js?v=1"></script><script src="en-conversation.js?v=1"></script><script src="en-speech.js?v=5"></script>
 <script src="tour.js?v=22"></script><script src="conversation.js?v=28"></script><script src="geo.js?v=22"></script><script src="arrival.js?v=28"></script><script src="trails.js?v=29"></script><script src="site-view.js?v=29"></script><script src="audio-log.js?v=29"></script>
-<script src="field.js?v=29"></script><script src="app.js?v=32"></script>
+<script src="field.js?v=29"></script><script src="app.js?v=33"></script>
 </body></html>

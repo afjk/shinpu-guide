@@ -1,8 +1,8 @@
 // Web Audio streams the sentences produced in a local Worker. A blocked AudioContext
 // can still play the same PCM using the built-in player after a second tap.
 window.makeNarration=function({player,status,timing,continuous=()=>false,trace=()=>{},english=false}) {
-  const readyLabel=english?'Vincent · On device':'端末内で音声合成'
-  const failedLabel=english?'Vincent unavailable':'音声合成を準備できませんでした'
+  const readyLabel=english?'Kitten TTS · On device':'端末内で音声合成'
+  const failedLabel=english?'English speech unavailable':'音声合成を準備できませんでした'
   let engine=null,ready=false,context=null,active=null,sequence=0,initTimer
   const phraseTimeout=english?30000:15000
   const coldTimeout=english?120000:50000
@@ -26,12 +26,12 @@ window.makeNarration=function({player,status,timing,continuous=()=>false,trace=(
   function record(event,fields){
     try{trace(event,{...snapshot(),...fields})}catch{}
   }
-  function boot(){
+  function boot(voice){
     if(engine)return true
     record('tts-boot')
-    label(english?'Loading Vincent… 33 MB on first use':'音声合成を準備中…　初回は約11 MB')
+    label(english?'Loading English speech… 33 MB on first use':'音声合成を準備中…　初回は約11 MB')
     try{
-      const worker=engine=english?new Worker('vincent/worker.mjs?v=1',{type:'module'}):
+      const worker=engine=english?new Worker('vincent/worker.mjs?v=2',{type:'module'}):
         new Worker('tts/worker.js?v=22',{type:'module'})
       initTimer=setTimeout(()=>failed(worker),english?90000:45000)
       worker.onerror=worker.onmessageerror=()=>failed(worker)
@@ -49,8 +49,10 @@ window.makeNarration=function({player,status,timing,continuous=()=>false,trace=(
         if(data.type==='error'){record('tts-error');fallback(job);return}
         if(data.type==='audio')receive(job,data)
       }
+      if(english)worker.postMessage({type:'prepare',voice})
       return true
     }catch{
+      if(engine){clearTimeout(initTimer);engine.terminate();engine=null;ready=false}
       record('tts-failed')
       label(failedLabel)
       return false
@@ -344,7 +346,7 @@ window.makeNarration=function({player,status,timing,continuous=()=>false,trace=(
     audioSession(continuous()?'play-and-record':'playback')
     prime()
     record('play')
-    if(!boot()){fallback(job);return}
+    if(!boot(job.voice)){fallback(job);return}
     const worker=engine
     job.timer=setTimeout(()=>{if(active===job&&!job.chunks.length&&!job.fallback)failed(worker)},ready?phraseTimeout:coldTimeout)
     const {id,text,voice,tone}=job

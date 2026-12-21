@@ -32,7 +32,8 @@ class Element extends EventTarget {
 
 function mount(query,language='ja-JP',saved,onlyLanguage=false,device={}) {
   const elements=[],ids=new Map(),settings=new Map([['shinpu.lang',saved],['shinpu.voice','yamato']])
-  if(device.savedVoice)settings.set('shinpu.en.voice.v2',device.savedVoice)
+  if(device.legacyVoice)settings.set('shinpu.en.voice.v2',device.legacyVoice)
+  if(device.savedVoice)settings.set('shinpu.en.voice.v3',device.savedVoice)
   if(device.savedTone)settings.set('shinpu.en.speed',device.savedTone)
   for(const [,tag,body] of html.matchAll(/<([a-z][^<>]*)>([^<]*)/g)){
     const el=new Element()
@@ -70,7 +71,7 @@ function mount(query,language='ja-JP',saved,onlyLanguage=false,device={}) {
   const run=file=>runInContext(source(file),box,{filename:file})
   run(scripts[0])
   const result={box,newURL:()=>newURL,settings,get,lang:doc.documentElement.lang,
-    presented:()=>presented,has:id=>ids.has(id),tones:()=>elements.filter(e=>e.dataset.tone)}
+    presented:()=>presented,has:id=>ids.has(id),tones:()=>elements.filter(e=>e.dataset.tone),voices:()=>elements.filter(e=>e.dataset.voice)}
   if(onlyLanguage)return result
   for(const file of scripts.slice(1)){
     if(file==='app.js'){
@@ -146,16 +147,17 @@ assert.match(shared.get('voice-copy').textContent,/keyboard/)
 
 // Ignore a saved legacy system voice even when macOS provides many choices.
 // Keep the user's saved speed and Japanese preferences.
-let voiceAccess=0,request,worker
+let voiceAccess=0,request,worker,prepared
 const synth={
   getVoices(){voiceAccess++;return Array.from({length:60},(_,i)=>({voiceURI:'local-'+i,lang:'en-US',localService:true}))},
   addEventListener(){voiceAccess++},speak(){voiceAccess++},cancel(){voiceAccess++}
 }
 class Worker{
   constructor(url){assert.match(url,/vincent\/worker/);worker=this}
-  postMessage(data){if(data.type==='speak')request=data}
+  postMessage(data){if(data.type==='speak')request=data;else if(data.type==='prepare')prepared=data.voice}
 }
-const mac=mount('?lang=en','en-US',null,false,{synth,worker:Worker,savedVoice:'local-52',savedTone:'soft'})
+const mac=mount('?lang=en','en-US',null,false,{synth,worker:Worker,legacyVoice:'local-52',savedVoice:'local-52',savedTone:'soft'})
+assert.equal(prepared,'vincent')
 worker.onmessage({data:{type:'ready'}})
 mac.get('choose-voice').click()
 assert(!mac.has('device-voices')&&!mac.has('english-voice'))
@@ -169,6 +171,21 @@ assert.equal(request.voice,'vincent')
 assert.equal(request.tone,'clear')
 assert.equal(mac.settings.get('shinpu.en.speed'),'clear')
 assert.equal(mac.settings.get('shinpu.voice'),'yamato')
+const button=name=>mac.voices().find(b=>b.dataset.voice===name)
+for(const voice of ['eleanor','iris','vincent']){
+  button(voice).click()
+  assert.equal(request.voice,voice)
+  assert.equal(button(voice)['aria-pressed'],'true')
+  assert.equal(mac.settings.get('shinpu.en.voice.v3'),voice)
+  assert.equal(request.tone,'clear')
+}
+const restored=mount('?lang=en','en-US',null,false,{synth,worker:Worker,savedVoice:'iris'})
+assert.equal(prepared,'iris')
+worker.onmessage({data:{type:'ready'}})
+assert.equal(restored.voices().find(b=>b.dataset.voice==='iris')['aria-pressed'],'true')
+restored.get('test-audio').click()
+assert.equal(request.voice,'iris')
+restored.get('close-voices').click()
 assert.equal(voiceAccess,0)
 mac.get('close-voices').click()
-console.log('English page boot, language priorities, pin links, field simulation, trails, text, Vincent-only voice and mic fallback OK')
+console.log('English page boot, language priorities, pin links, field simulation, trails, text, three guide voices and mic fallback OK')
