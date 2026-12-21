@@ -15,7 +15,14 @@ window.makeMap=function(el,onSelect){
  let guidedView,view=init(),W=0,H=0,S=1,selected=-1,other=-1,frame=0,anim=0,pan=false
  const draw=groundRenderer(canvas)
  let terrain=null,revision=0,settle=0,fast=false,dragging=false,heights={}
- const buttons=['photo','lines','fine'].map(id=>document.getElementById(id))
+ const buttons=['photo','lines','fine','garden'].map(id=>document.getElementById(id))
+ const season=document.getElementById('season')
+ const params=new URLSearchParams(window.location?.search)
+ const month=new Date(Date.now()+9*3600000).getUTCMonth()+1
+ const seasons=['winter','spring','summer','autumn']
+ season.value=seasons.includes(params.get('season'))?params.get('season'):seasons[Math.floor(month/3)%4]
+ if(params.get('map')==='garden')setPressed(buttons[3],true)
+ let illustrate
  const status=document.getElementById('map-status')
  const retry=document.getElementById('retry')
  const line=document.getElementById('terrain-line')
@@ -207,17 +214,24 @@ window.makeMap=function(el,onSelect){
  function setPressed(b,yes){b.setAttribute('aria-pressed',yes?'true':'false')}
  async function load(){
    const token=++revision
-   const [photo,lines,fine]=buttons.map(b=>b.getAttribute('aria-pressed')==='true')
-   const k=fine?2:1
+   const [photo,lines,fine,garden]=buttons.map(b=>b.getAttribute('aria-pressed')==='true')
+   const k=fine?2:1,time=season.value
    status.textContent=terrain?'表示を切り替えています…':'地形を読み込んでいます…'
    retry.hidden=true
-   const img=new Image()
-   img.src=(photo?'aerial':'relief')+(lines?'-lines'+(fine?'-fine':''):'')+'.jpg'
    try{
-     const [grid]=await Promise.all([loadGrid(k),img.decode()])
+     let img
+     if(!garden||!illustrate){
+       img=new Image()
+       img.src=garden?'aerial.jpg':(photo?'aerial':'relief')+(lines?'-lines'+(fine?'-fine':''):'')+'.jpg'
+     }
+     const [grid]=await Promise.all([loadGrid(k),img?.decode()])
      if(token!==revision)return
      const firstLoad=!terrain
-     terrain={grid,img,k,photo,lines}
+     if(garden)illustrate??=shinpuDiorama(img)
+     const surface=garden?illustrate(grid,k,time,lines):{img}
+     terrain={grid,k,photo,lines,garden,time,...surface}
+     season.hidden=document.getElementById('osm').hidden=!garden
+     document.getElementById('pin-note').hidden=garden
      sampleTrail()
      pins.forEach((p,i)=>{
        p.y=grid[-p.z*k*(800*k+1)+p.x*k]
@@ -225,6 +239,7 @@ window.makeMap=function(el,onSelect){
        p.btn.setAttribute('aria-description','標高 約'+points[i].elevation+' m')
      })
      buttons[2].setAttribute('aria-label',fine?'標準の1m格子に切り替え':'高精細な0.5m格子に切り替え');buttons[2].textContent=fine?'0.5 m':'1 m'
+     measureControls()
      document.getElementById('elevation').textContent=selected<0?'':'標高 約'+points[selected].elevation+' m'
      layer.style.visibility='visible'
      if(firstLoad&&selected>=0)framePoint(selected,other,guidedView)
@@ -235,11 +250,20 @@ window.makeMap=function(el,onSelect){
      if(token!==revision)return
      status.textContent='読み込めませんでした。'
      retry.hidden=false
-     if(terrain)buttons.forEach((b,i)=>setPressed(b,[terrain.photo,terrain.lines,terrain.k===2][i]))
+     if(terrain){
+       buttons.forEach((b,i)=>setPressed(b,[terrain.photo,terrain.lines,terrain.k===2,terrain.garden][i]))
+       season.value=terrain.time
+     }
    }
  }
  retry.onclick=load
- buttons.forEach(b=>b.onclick=()=>{setPressed(b,b.getAttribute('aria-pressed')!=='true');load()})
+ buttons.forEach(b=>b.onclick=()=>{
+   setPressed(b,b.getAttribute('aria-pressed')!=='true')
+   if(b===buttons[0])setPressed(buttons[3],false)
+   if(b===buttons[3])setPressed(buttons[0],false)
+   return load()
+ })
+ season.onchange=load
  function render(){
    frame=0
    S=min(W/1060,H/930)*view.zoom
@@ -274,7 +298,7 @@ window.makeMap=function(el,onSelect){
  let margins=[]
  function measureControls(){
    const viewport=el.getBoundingClientRect()
-   margins=['#north','.layers','#tools','.caption span:first-child','#trail-open'].map(selector=>{
+   margins=['#north','.layers','#tools','.caption span:first-child','#map-options'].map(selector=>{
      const box=el.querySelector(selector).getBoundingClientRect()
      return box.width?{left:box.left-viewport.left-15,right:box.right-viewport.left+15,
        top:box.top-viewport.top-15,bottom:box.bottom-viewport.top+15}:null
@@ -356,8 +380,10 @@ window.makeMap=function(el,onSelect){
      let below=other>=0?(pins[selected].ny>pins[other].ny)===(i===selected):p.btn.classList.contains('below')
      function blocked(lower){
        const cy=p.ny+(lower?36:-36)
-       if(cy<18||cy>H-18||cy<78&&p.nx+half>W-240)return true
-       const [, ,tools,,trailSwitch]=margins
+       const [,layers,tools,credit,trailSwitch]=margins
+       if(cy<18||cy>H-18)return true
+       if(layers&&cy<layers.bottom&&p.nx+half>layers.left)return true
+       if(credit&&cy>credit.top&&p.nx-half<credit.right)return true
        if(trailSwitch&&cy>=trailSwitch.top&&p.nx-half<trailSwitch.right)return true
        if(tools&&cy>=tools.top&&p.nx+half>tools.left)return true
        if(dot&&Math.abs(dot.x-p.nx)<half&&Math.abs(dot.y-cy)<26)return true

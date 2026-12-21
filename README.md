@@ -6,6 +6,12 @@
 
 [新府城跡 立体ガイド](https://afjk.github.io/shinpu-guide/) で地図上の番号を選ぶと案内が始まります。地形はドラッグで回転、ピンチで拡大・縮小できます。案内に続く候補を選ぶか、声や文字で自由に質問してください。音声入力にはマイクの許可が必要です。
 
+## 園内図で四季を見る
+
+地図右上の「園内図」で、現在の新府城跡をイラスト風の立体地図に切り替えられます。等高線、1 m・0.5 m の地形格子、散策路も一緒に使えます。季節は画面上で選べるほか、[春](https://afjk.github.io/shinpu-guide/?map=garden&season=spring)・[夏](https://afjk.github.io/shinpu-guide/?map=garden&season=summer)・[秋](https://afjk.github.io/shinpu-guide/?map=garden&season=autumn)・[冬](https://afjk.github.io/shinpu-guide/?map=garden&season=winter)を指定したリンクでも開けます。
+
+山梨県の点群から作った地形に、道や水面を描き、藤武神社や鳥居を簡略化して配置しています。樹木の密度は航空写真と森林の範囲から推定し、土塁や堀が見えるように調整しました。木の位置・本数・季節の彩りはイメージです。築城当時の復元や現地の経路案内には使えません。
+
 ## 解説と連動する視点
 
 4番の大手門では、解説が門の手前の盛り上がりに触れると、丸馬出の斜面を黄色い線で示します。5番の丸馬出では外側の堀に視点が移ります。6番の三日月堀で「見てみたい」を選ぶと、丸馬出と堀を横から見比べられます。12番の七里岩では崖を横から眺められます。
@@ -61,7 +67,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 
 ## 地形の再生成
 
-配信用の格子データと画像は `dist/` に含めています。元データは山梨県「[山梨県点群データ（航空LP・MMS）](https://www.geospatial.jp/ckan/dataset/yamanashi-pointcloud-2024)」（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.ja)）を加工したものです。地形以外の周辺地図は含みません。
+配信用の格子データと航空写真は `dist/` に含めています。元データは山梨県「[山梨県点群データ（航空LP・MMS）](https://www.geospatial.jp/ckan/dataset/yamanashi-pointcloud-2024)」（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.ja)）を加工したものです。
 
 以下は変換前の 1 m 格子の GLB と 0.5 m 格子の glTF・バッファー一式を別途持っている場合の変換手順です。これらの元ファイルは同梱していません。変換には Python 3 と NumPy を使用します。
 
@@ -71,6 +77,12 @@ node tools/check.cjs
 ```
 
 元のGLBまたはglTFのメッシュ0の高さを、各頂点の座標で並べ直し、リトルエンディアン単精度の格子として保存します。surface1.bin は801×601、surface2.bin は1601×1201。南西端から行内を東向き、行は北向きに記録します。画像は同梱JPEGをそのまま取り出します。表示側で陰影を加えます。WebGL2では操作中に間引き、停止時に選択解像度の全格子を使います。WebGL2を使えない環境では走査線ごとに同じ地形を参照します。
+
+### 園内図の地図データ
+
+道路・石段・建物・森林・水面・土塁などの形状は [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright) の[対象範囲](https://api.openstreetmap.org/api/0.6/map?bbox=138.4203,35.7322,138.4293,35.7377)から抽出し、地形と同じ座標に変換しました。加工したデータ [dist/landmarks.js](dist/landmarks.js) は [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) で提供します。
+
+通常のビルドでは同梱データを使います。更新時のみ Python 3、Shapely 2、Node.js を用意し、`python3 tools/map-extract.py` で再取得します。同じ範囲の保存済み XML を使う場合は `python3 tools/map-extract.py /path/to/map.osm` を実行します。園内図の描画はブラウザ内で行います。
 
 ## 案内地点
 

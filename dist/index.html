@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="trails.css?v=23">
 <link rel="stylesheet" href="guide-views.css?v=21">
 <link rel="stylesheet" href="profile.css?v=21">
+<link rel="stylesheet" href="diorama.css?v=24">
 </head>
 <body>
 <header>
@@ -46,11 +47,18 @@
 <svg id="terrain-line" aria-hidden="true" hidden><path id="terrain-edge" pathLength="1"/><path id="terrain-ink" pathLength="1"/></svg>
 <div id="pins"></div>
 </div>
+<div id="map-options">
 <button id="trail-open" aria-haspopup="dialog" aria-controls="trails" aria-label="散策路を選ぶ">
 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="6" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="M8 6h8a3 3 0 0 1 0 6H8a3 3 0 0 0 0 6h8"/></svg>
 <span id="trail-label">散策路</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button>
+<select id="season" aria-label="園内図の季節" hidden>
+<option value="spring">春</option><option value="summer">夏</option>
+<option value="autumn">秋</option><option value="winter">冬</option>
+</select>
+</div>
 <div id="nearby" role="group" aria-label="近くの地点から選ぶ" hidden></div>
 <div class="layers" role="group" aria-label="地形の表示設定">
+<button id="garden" aria-pressed="false" title="イラストの園内図と陰影図を切り替え">園内図</button>
 <button id="photo" aria-pressed="false" title="航空写真と陰影図を切り替え">航空写真</button>
 <button id="lines" aria-pressed="false" title="等高線の表示切替">等高線</button>
 <button id="fine" aria-pressed="false" aria-label="高精細な0.5m格子に切り替え" title="地形の格子間隔を切り替え">1 m</button>
@@ -64,7 +72,7 @@
 <div><button id="plus" title="拡大" aria-label="拡大"><i data-icon="plus"></i></button>
 <button id="minus" title="縮小" aria-label="縮小"><i data-icon="minus"></i></button></div>
 </div>
-<div class="caption"><span>山梨県点群データを加工 ｜ ピンは目安</span><span id="hint">ドラッグで回転　右ドラッグで移動　ホイールで拡大</span></div>
+<div class="caption"><span>山梨県点群データを加工 ｜ <em id="pin-note">ピンは目安</em><a id="osm" hidden href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a></span><span id="hint">ドラッグで回転　右ドラッグで移動　ホイールで拡大</span></div>
 </section>
 <aside>
 <div id="walk-bar" hidden>
@@ -243,11 +251,16 @@
 <a href="https://github.com/simulacra-inc/chibi-tts" target="_blank" rel="noopener">Simulacra　chibi-tts</a>
 <a href="https://github.com/simulacra-inc/chibi-yomi" target="_blank" rel="noopener">Simulacra　chibi-yomi</a>
 <h3>地形と出典</h3><p>山梨県の航空レーザー測量による、現在の地形です。範囲は東西800 m、南北600 m。縦と横の縮尺は同じです。ピンの位置は地形を観察するための目安です。遺構の正確な境界や現地での見学経路を示すものではありません。</p>
+<p>「園内図」を押すと、道や木々、藤武神社を描いた立体地図に切り替わります。左下で季節を選べます。もう一度「園内図」を押すと陰影図に戻ります。</p>
+<p>樹林の広がりは航空写真と地図から推定しています。樹木の位置や種類、季節の彩り、建物の姿はイメージです。散策路や道の線は参考で、通行の可否は現地の案内をご確認ください。</p>
 <p>「航空写真」で地形に写真を重ね、「等高線」で5 mごとの線と25 mごとの太線を表示できます。右端の「1 m」を押すと、格子間隔が0.5 mの高精細版に切り替わります。初回は約8 MBを追加で読み込みます。</p>
 <p>標高は本丸約524 mを基準に換算したピン位置の概算です。撮影・測量当時の様子で、建物や堀の戦国期の姿を復元したものではありません。</p>
 <p>出典　山梨県「山梨県点群データ（航空LP・MMS）」の地形とオルソ画像を加工。元の地形モデルの高さを格子データとして再構成し、航空写真・陰影図・等高線を重ねています。</p>
 <a target="_blank" rel="noopener" href="https://www.geospatial.jp/ckan/dataset/yamanashi-pointcloud-2024">山梨県点群データ ｜ G空間情報センター</a>
 <a target="_blank" rel="noopener" href="https://creativecommons.org/licenses/by/4.0/deed.ja">クリエイティブ・コモンズ 表示 4.0 国際</a>
+<a target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">園内図の道路・建物・森林・水面・土塁など　© OpenStreetMap contributors</a>
+<a target="_blank" rel="noopener" href="landmarks.js?v=24">園内図に使用した加工済み地図データ（ODbL 1.0）</a>
+<a target="_blank" rel="noopener" href="https://opendatacommons.org/licenses/odbl/1-0/">Open Database License 1.0</a>
 <a href="https://www.city.nirasaki.lg.jp/material/files/group/15/meotoishi33.pdf#page=3" target="_blank" rel="noopener">韮崎市「新府城縄張図」</a>
 <a href="https://www.city.nirasaki.lg.jp/soshikiichiran/kyoikuka/bunkazaitanto/1_1/3/1344.html" target="_blank" rel="noopener">韮崎市「新府城跡」</a>
 <a href="https://www.nirasaki-kankou.jp/kankou_spot/jinjya_bukkaku_rekishi/meisho_kyuseki/6562.html" target="_blank" rel="noopener noreferrer">韮崎市観光協会「新府城跡」アクセス・駐車場</a>
@@ -287,5 +300,7 @@
 <label id="rewrite-setting" hidden><input type="checkbox" id="rewrite-auto">次の質問にも使う</label>
 <div id="rewrite-cleanup" hidden><button id="rewrite-off">モデルを停止</button><button id="rewrite-erase">保存データを削除</button></div>
 </dialog>
-<script src="points.js?v=22"></script><script src="dialogue.js?v=22"></script><script src="render.js"></script><script src="profile.js?v=22"></script><script src="guide-views.js?v=23"></script><script src="terrain.js?v=22"></script><script src="narration.js?v=22"></script><script src="microphone.js?v=23"></script><script src="semantic.js?v=22"></script><script src="qwen/phrases.js?v=22"></script><script src="rewrite.js?v=22"></script><script src="tour-stories.js?v=22"></script><script src="topic-questions.js?v=22"></script><script src="tour.js?v=22"></script><script src="conversation.js?v=23"></script><script src="geo.js?v=22"></script><script src="arrival.js?v=22"></script><script src="trails.js?v=23"></script><script src="field.js?v=23"></script><script src="app.js?v=23"></script>
+<script src="points.js?v=22"></script><script src="dialogue.js?v=22"></script>
+<script src="landmarks.js?v=24"></script><script src="canopy.js?v=24"></script><script src="shrine.js?v=24"></script><script src="diorama.js?v=24"></script><script src="mini-software.js?v=24"></script><script src="render.js?v=24"></script>
+<script src="profile.js?v=22"></script><script src="guide-views.js?v=23"></script><script src="terrain.js?v=24"></script><script src="narration.js?v=22"></script><script src="microphone.js?v=23"></script><script src="semantic.js?v=22"></script><script src="qwen/phrases.js?v=22"></script><script src="rewrite.js?v=22"></script><script src="tour-stories.js?v=22"></script><script src="topic-questions.js?v=22"></script><script src="tour.js?v=22"></script><script src="conversation.js?v=23"></script><script src="geo.js?v=22"></script><script src="arrival.js?v=22"></script><script src="trails.js?v=23"></script><script src="field.js?v=23"></script><script src="app.js?v=23"></script>
 </body></html>

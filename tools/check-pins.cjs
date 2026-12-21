@@ -2,8 +2,8 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path')
 global.window=global
 for(const file of ['points','guide-views','terrain','trails'])require(path.resolve('dist',file+'.js'))
-const W=393,H=360,els={},frames=new Map(),selected=[]
-let frame=0,view,grid,section,reduced=true
+const W=393,H=360,frames=new Map(),selected=[]
+let els,frame=0,view,grid,rendered,section,reduced=true
 function node(){
  const flags=new Set(),attrs={}
  return {children:[],style:{setProperty(k,v){this[k]=v}},hidden:false,append(b){this.children.push(b)},replaceChildren(...items){this.children=items},
@@ -17,15 +17,36 @@ Object.assign(global,{
  Image:class{async decode(){}},ResizeObserver:class{constructor(f){this.observe=f}},
  fetch:async file=>({ok:true,arrayBuffer:()=>Uint8Array.from(fs.readFileSync('dist/'+file)).buffer}),
  requestAnimationFrame:f=>{frames.set(++frame,f);return frame},cancelAnimationFrame:id=>frames.delete(id),
- matchMedia:()=>({matches:reduced}),groundRenderer:()=> (t,v)=>{grid=t.grid;view={...v}},
+ matchMedia:()=>({matches:reduced}),groundRenderer:()=> (t,v)=>{rendered=t;grid=t.grid;view={...v}},
+ shinpuDiorama:aerial=>(surface,k,season,contours)=>({
+   img:{source:aerial.src,samples:surface.length,k,season,contours},art:{trees:[],faces:[],atlas:{season}}
+ }),
  makeSectionProfile:(host,dismiss)=>({show(a,b,samples){section={a,b,samples,dismiss}},hide(){section=null}})
 })
 function flush(){while(frames.size){const [id,f]=frames.entries().next().value;frames.delete(id);f(performance.now())}}
-const controls={'#north':[11,10,48,48],'.layers':[186,11,198,42],'#tools':[346,121,37,207],'.caption span:first-child':[8,330,225,25]}
-for(const [key,[x,y,width,height]] of Object.entries(controls)){
- get(key).getBoundingClientRect=()=>({left:x,top:y,width,height,right:x+width,bottom:y+height})
+const controls={
+ '#north':[11,10,48,48],'.layers':[138,11,246,42],'#tools':[346,121,37,207],
+ get '#map-options'(){return [9,285,get('season').hidden?98:180,39]},
+ get '.caption span:first-child'(){return [8,330,get('osm').hidden?225:270,25]}
 }
-const map=makeMap({clientWidth:W,clientHeight:H,querySelector:get,getBoundingClientRect:()=>({left:0,top:0})},i=>selected.push(i))
+function createMap(search=''){
+ global.location=new URL('https://example.test/shinpu-guide/'+search)
+ els={}
+ rendered=null
+ for(const key of Object.keys(controls)){
+   get(key).getBoundingClientRect=()=>{
+     const [x,y,width,height]=controls[key]
+     return {left:x,top:y,width,height,right:x+width,bottom:y+height}
+   }
+ }
+ for(const id of ['photo','garden','lines','fine'])get(id).setAttribute('aria-pressed','false')
+ get('season').hidden=get('osm').hidden=true
+ return makeMap({clientWidth:W,clientHeight:H,querySelector:get,getBoundingClientRect:()=>({left:0,top:0})},i=>selected.push(i))
+}
+const now=Date.now
+Date.now=()=>Date.parse('2026-05-31T15:00:00Z') // June 1 in Japan
+const map=createMap()
+Date.now=now
 const scene=get('scene'),layer=get('pins'),pins=layer.children,menu=get('nearby')
 function pointer(action,[x,y],id=1){
  scene['onpointer'+action]({pointerId:id,pointerType:'touch',button:0,clientX:x+7,clientY:y+54})
@@ -43,12 +64,13 @@ function badge(i){
 let last
 function checkNumbers(){
  const coords=pins.map((p,i)=>p.hidden?null:badge(i))
+ const boxes=Object.values(controls)
  coords.forEach((xy,i)=>{
    if(!xy)return
    const [x,y]=xy
    assert(pins[i].getAttribute('aria-label')===String(i+1)+' '+points[i].name)
    assert(x>=11.99&&x<=W-11.99&&y>=11.99&&y<=H-11.99)
-   for(const [a,b,w,h] of Object.values(controls)){
+   for(const [a,b,w,h] of boxes){
      assert(Math.hypot(Math.max(0,a-x,x-a-w),Math.max(0,b-y,y-b-h))>=11.5,'number under a control '+i)
    }
    for(let j=0;j<i;j++)if(coords[j]){
@@ -64,9 +86,9 @@ function checkNumbers(){
 }
 // Check against the same world-to-screen convention as the vertex shader.
 function checkProjection(){
- const {sin,cos,hypot}=Math,{yaw:a,tilt:b,zoom,x,z,h}=view,s=Math.min(W/1060,H/930)*zoom
+ const {sin,cos,hypot}=Math,{yaw:a,tilt:b,zoom,x,z,h}=view,{k}=rendered,s=Math.min(W/1060,H/930)*zoom
  anchors.forEach(([east,north],i)=>{
-  const X=east-x,Z=-north-z,Y=grid[north*801+east]-h
+  const X=east-x,Z=-north-z,Y=grid[north*k*(800*k+1)+east*k]-h
   const u=W/2+s*(cos(a)*X-sin(a)*Z),v=H*.51+s*(sin(b)*(sin(a)*X+cos(a)*Z)-cos(b)*Y)
   if(u<0||u>W||v<0||v>H)return
   assert(!pins[i].hidden,'hidden pin '+i)
@@ -74,7 +96,7 @@ function checkProjection(){
   assert(hypot(px-u,py-v)<.01,'shifted pin '+i)
  })
 }
-setImmediate(()=>{
+setImmediate(async()=>{
  flush()
  assert.equal(pins.length,15);assert.equal(grid.length,801*601)
  pins.forEach((pin,i)=>assert.equal(pin.innerHTML,'<b>'+(i+1)+'</b><span>'+points[i].name+'</span>'))
@@ -251,4 +273,56 @@ setImmediate(()=>{
  console.log('Guided views, projection, live and reduced-motion cues, input override and elevation sections OK')
  console.log('Location marker, accuracy, rotating with 15 pins, trip framing, terrain picking and cancellation OK')
  console.log('393×360, 15 visible numbers and tap targets, 360° projection, drag, pinch, visibility, taps, close pairs, comparison and keyboard OK')
+ await checkLayers()
 })
+
+async function checkLayers(){
+ // The browser loads a grid and decodes an image before requesting a new frame.
+ async function settle(){await new Promise(resolve=>setImmediate(resolve));flush()}
+ function expectLayer(mode,season,lines=false,k=1){
+   const garden=mode==='garden',photo=mode==='photo'
+   assert(get('retry').hidden,'layer failed to load')
+   for(const [id,active] of Object.entries({photo,garden,lines,fine:k===2})){
+     assert.equal(get(id).getAttribute('aria-pressed'),String(active),id)
+   }
+   assert.equal(get('season').hidden,!garden)
+   assert.equal(get('osm').hidden,!garden)
+   assert.equal(get('pin-note').hidden,garden)
+   assert.equal(rendered.k,k)
+   assert.equal(grid.length,(800*k+1)*(600*k+1))
+   if(garden){
+     assert.equal(get('season').value,season)
+     assert.deepEqual(rendered.img,{source:'aerial.jpg',samples:grid.length,k,season,contours:lines})
+     assert.equal(rendered.art.atlas.season,season)
+   }else{
+     assert(!rendered.art,'garden props leaked onto the base map')
+     assert.equal(rendered.img.src,(photo?'aerial':'relief')+(lines?(k===2?'-lines-fine':'-lines'):'')+'.jpg')
+   }
+ }
+ map.setTrail(shinpuTrails.courses[0].path,true)
+ map.focus(5);flush()
+ const camera={...view}
+ async function switchTo(id,mode,season,lines,k){
+   if(id==='season'){get(id).value=season;get(id).onchange()}
+   else get(id).onclick()
+   await settle()
+   expectLayer(mode,season,lines,k)
+   assert.deepEqual(view,camera,'changing layers moved the camera')
+   assert(pins[5].classList.contains('current'))
+   assert.equal(get('trail-layer').getAttribute('hidden'),undefined)
+   checkProjection();last=null;checkNumbers()
+ }
+ expectLayer('relief')
+ await switchTo('photo','photo')
+ await switchTo('garden','garden','summer')
+ for(const season of ['winter','spring','autumn'])await switchTo('season','garden',season)
+ await switchTo('lines','garden','autumn',true)
+ await switchTo('fine','garden','autumn',true,2)
+ await switchTo('photo','photo',null,true,2)
+ await switchTo('garden','garden','autumn',true,2)
+ await switchTo('garden','relief',null,true,2)
+ createMap('?map=garden&season=spring')
+ await settle()
+ expectLayer('garden','spring')
+ console.log('Garden, seasons, aerial and relief layers, independent contours and grid, preserved focus and direct link OK')
+}

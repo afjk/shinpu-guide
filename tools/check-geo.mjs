@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
 
 const window = {}
-for (const file of ['geo', 'terrain']) {
+for (const file of ['geo', 'terrain', 'landmarks', 'shrine']) {
   runInNewContext(readFileSync(new URL('../dist/'+file+'.js',import.meta.url),'utf8'), {window})
 }
 const {toLocal,toGPS,isOffSite} = window.ShinpuGeo
@@ -64,3 +64,28 @@ assert.equal(isOffSite(181,0,5),false)
 assert.equal(isOffSite(0,-91,5),false)
 assert.equal(isOffSite(139,35,-1),false)
 console.log('GPS projection OK: GDAL references, pin round trips, off-site circles and invalid fixes')
+
+// The illustration, the stone steps and all 15 pins share the GPS grid.
+const {roads,buildings,areas,lines}=window.shinpuLand
+const inside=([x,n])=>x>=0&&x<=800&&n>=0&&n<=600
+for(const path of [...buildings,...[...roads,...lines,...areas].map(r=>r.path),...areas.flatMap(r=>r.holes??[])]){
+  assert(path.length>=2&&path.every(inside),'geometry outside the terrain')
+}
+assert(roads.some(r=>r.kind==='steps'&&r.path.some(([x,n])=>Math.hypot(x-579,n-412)<5)))
+assert(buildings.some(path=>path.some(([x,n])=>Math.hypot(x-456,n-395)<5)))
+assert(lines.some(r=>r.kind==='embankment'))
+assert(areas.some(r=>r.kind==='water'))
+const grid=new Float32Array(readFileSync(new URL('../dist/surface1.bin',import.meta.url)).buffer)
+const height=(x,n)=>grid[Math.round(n)*801+Math.round(x)]
+let shrine=false,torii=false
+window.shinpuShrine({height,triangle(a,b,c,color){
+  assert.match(color,/^#[\da-f]{6}$/i)
+  for(const p of [a,b,c]){
+    const [x,n,z]=p
+    assert(inside(p)&&Math.abs(height(x,n)-z)<25)
+    if(Math.hypot(x-456,n-395)<10)shrine=true
+    if(Math.hypot(x-579,n-412)<10)torii=true
+  }
+}})
+assert(shrine&&torii)
+console.log('Illustrated map geometry, shrine and torii align with the terrain grid')
