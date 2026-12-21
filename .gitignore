@@ -5,3 +5,5 @@ __pycache__/
 .env
 .env.*
 *.gguf
+/dist/vincent/model.onnx
+/dist/vincent/voice.bin

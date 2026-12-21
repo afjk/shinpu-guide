@@ -34,7 +34,7 @@ let voices=[],ready=[],completed=0,played=0,cancelled=0
 const env=vm.createContext({
   isSecureContext:true,navigator:{languages:['en-GB']},performance:{now:()=>now},
   document:{getElementById:el,addEventListener:on},addEventListener:on,
-  setTimeout:later,clearTimeout:id=>timers.delete(id),
+  setTimeout:later,clearTimeout:id=>timers.delete(id),clearInterval,
   SpeechSynthesisUtterance:class{constructor(text){this.text=text}},
   speechSynthesis:{addEventListener:on,getVoices:()=>voices,
     speak(u){spoken.push(u)},cancel(){cancelled++}}
@@ -42,7 +42,7 @@ const env=vm.createContext({
 env.window=env.top=env.self=env
 vm.runInContext(source,env)
 const trace=(event,fields)=>traces.push({event,fields})
-const narration=env.makeEnglishNarration({status:el('engine-status'),trace,
+const narration=env.makeDeviceNarration({status:el('engine-status'),trace,
   timing:(ms,total)=>latencies.push([ms,total]),voicesChanged:list=>ready=list})
 const play=(text,opts={})=>narration.play({text,...opts,playing(){played++},
   cue:(s,i)=>cues.push([s,i]),done(){completed++},error:msg=>errors.push(msg)})
@@ -88,6 +88,53 @@ assert.match(errors.at(-1),/English voice/)
 assert.equal(spoken.length,5)
 assert.equal(timers.size,0)
 console.log('English TTS: installed voices, delayed population, sentence cues, speed, stale results and errors OK')
+
+// Vincent must work with no system voice. Only opt-in or an early failure
+// may send narration through the installed, local-only adapter.
+const player=el('player')
+let worker
+env.Worker=class{
+  constructor(file){assert.match(file,/^vincent\/worker/);worker=this}
+  postMessage(msg){this.last=msg}
+  terminate(){this.dead=true}
+  emit(data){this.onmessage({data})}
+}
+env.navigator.audioSession={type:'auto'}
+const playback=readFileSync(new URL('../dist/narration.js',import.meta.url),'utf8')
+vm.runInContext(playback,env)
+const status=el('engine-status')
+const guide=env.makeEnglishNarration({status,player,trace})
+const start=voice=>guide.play({text:'Welcome to Shinpu Castle.',voice,tone:'standard',
+  playing(){},error:msg=>errors.push(msg),done:()=>guide.stop()})
+guide.prepare('vincent')
+worker.emit({type:'ready'})
+assert.match(status.textContent,/Vincent/)
+start('vincent')
+const first=worker.last
+assert.equal(first.type,'speak')
+assert.equal(spoken.length,5)
+guide.stop()
+assert.equal(worker.last.type,'cancel')
+worker.emit({type:'error',id:first.id})
+assert.equal(spoken.length,5)
+voices.push({voiceURI:'english',lang:'en-US',localService:true})
+events.voiceschanged()
+assert.match(status.textContent,/Vincent/)
+start('vincent')
+worker.onerror()
+assert(worker.dead)
+assert.equal(spoken.length,6)
+assert.equal(spoken.at(-1).voice.voiceURI,'english')
+spoken.at(-1).onend()
+start('english')
+assert.equal(spoken.length,7)
+spoken.at(-1).onend()
+start('vincent')
+assert.equal(worker.last.type,'speak')
+guide.reset()
+worker.emit({type:'ready'})
+assert.equal(timers.size,0)
+console.log('Vincent default, cancellation, voice choice, local fallback and retry OK')
 
 const questions=[],recordings=[],checks=[]
 let note='',available='unavailable',greetings=0

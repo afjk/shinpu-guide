@@ -24,9 +24,10 @@ const note=t=>$('note').textContent=t
 const player=$('player'), testButton=$('test-audio')
 const english=window.guideLang==='en'
 const castleName=english?'Shinpu Castle':'新府城跡'
-const voiceKey=english?'shinpu.en.voice':'shinpu.voice'
+// Old English settings only offered system voices. Start the new menu on Vincent once.
+const voiceKey=english?'shinpu.en.voice.v2':'shinpu.voice'
 const toneKey=english?'shinpu.en.speed':'shinpu.tone'
-const voiceTest=english?'Welcome to Shinpu Castle. Pick a stop on the map, or ask me a question.':'新府城跡へようこそ。気になる場所を選んでください。'
+const voiceTest=english?'Welcome to Shinpu Castle. '+window.englishCards['0.intro']:'新府城跡へようこそ。気になる場所を選んでください。'
 const audioState=()=>({...narration.snapshot(),mic:voiceInput.active,continuous:voiceInput.continuous,auto,hidden:document.hidden})
 const trace=window.makeAudioLog?.(audioState)
 const narration=(english?makeEnglishNarration:makeNarration)({
@@ -49,7 +50,7 @@ const toneHints=english?{
  soft:'少し低めで、穏やかな響きです。',
  clear:'抑揚をつけ、言葉の輪郭を際立たせます。'
 }
-let narrator=english?'':'yamato',tone=english?'standard':'soft',lastAnswer=''
+let narrator=english?'vincent':'yamato',tone=english?'standard':'soft',lastAnswer=''
 try{
  const savedVoice=localStorage.getItem(voiceKey)
  const savedTone=localStorage.getItem(toneKey)
@@ -59,12 +60,13 @@ try{
 function refreshEnglishVoices(list){
  const select=$('english-voice')
  select.hidden=false
- select.replaceChildren(new Option(list.length?'Device default':'No English voice installed',''))
+ select.replaceChildren(new Option('Vincent (US) · Guide voice','vincent'))
  for(const item of list)select.add(new Option(item.name+' ('+item.lang+')',item.voiceURI))
- select.value=list.some(item=>item.voiceURI===narrator)?narrator:''
+ select.value=list.some(item=>item.voiceURI===narrator)?narrator:'vincent'
  select.disabled=!list.length
 }
 if(english){
+ narration.prepare(narrator)
  refreshEnglishVoices(narration.voices())
  $('english-voice').onchange=e=>choose(e.target.value,tone)
 }
@@ -164,7 +166,7 @@ function speak(text,button,speechEnd,cue){
      picker(false,false)
      playback(button,'playing')
      $('media-bar').hidden=false
-     note('下の再生ボタンをタップしてください。')
+     note(english?'Tap Play below to hear the guide.':'下の再生ボタンをタップしてください。')
    }
  })
 }

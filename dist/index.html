@@ -22,7 +22,7 @@
 <section id="voice-panel" hidden aria-label="ガイドの声" data-en-aria-label="Guide voice">
 <div class="speaker-head"><b data-en="Guide voice">ガイドの声</b><button id="close-voices" aria-label="声の選択を閉じる" data-en-aria-label="Close voice settings"><i data-icon="close"></i></button></div>
 <p id="voice-hint" data-en="Choose a voice or speed to hear a welcome message.">話者や声質を選ぶと、あいさつが流れます。</p>
-<select id="english-voice" aria-label="English voice on this device" hidden></select>
+<select id="english-voice" aria-label="English narrator" hidden></select>
 <div data-ja-only class="speaker-options" role="group" aria-label="話者">
 <button data-voice="mio" aria-pressed="false"><span>みお</span><small>高めの声</small></button>
 <button data-voice="yamato" aria-pressed="true"><span>やまと</span><small>低めの声</small></button>
@@ -36,7 +36,7 @@
 <p id="tone-hint" aria-live="polite" data-en="Normal reading speed.">少し低めで、穏やかな響きです。</p>
 <button id="test-audio" data-en="Preview">音声テスト</button>
 <button id="recover-audio" data-en="Reset and replay">音声を復旧して再生</button>
-<div class="synthesis"><span id="engine-status" role="status" data-en="Checking for English voices…">音声合成を準備中…</span><span id="tts-delay"></span></div>
+<div class="synthesis"><span id="engine-status" role="status" data-en="Vincent">音声合成を準備中…</span><span id="tts-delay"></span></div>
 <p id="reply-delay" hidden></p>
 </section>
 </div>
@@ -280,7 +280,8 @@
 </div>
 <div data-en-only hidden>
 <h3>English audio and questions</h3>
-<p>Choose an installed English voice and a reading speed under Voice. Use Replay to hear an answer again. If you hear nothing, open Voice and try Reset and replay. Voice availability depends on the device.</p>
+<p>Vincent reads the guide on your device. The first load downloads about 33 MB. Under Voice you can change the speed or choose an installed English voice. If Vincent cannot load, the guide tries an installed voice. For audio problems, choose Reset and replay.</p>
+<a href="vincent/NOTICE.txt" target="_blank" rel="noopener">Kitten TTS 2 Nano · voice credits</a>
 <p>Use the microphone for one question or Chat for a conversation. These features require a browser with on-device English recognition. If unavailable, type a question or use your keyboard’s dictation. Keyboard dictation uses your device’s own privacy settings.</p>
 <p>English answers come from the guide’s prepared material. Questions are matched locally. You can use numbers, names or descriptions. Try “Tell me about number 4”, “Compare 5 and 6” or “Tell me more”.</p>
 </div>
@@ -338,8 +339,8 @@
 <script src="language.js?v=1"></script>
 <script src="points.js?v=22"></script><script src="dialogue.js?v=22"></script>
 <script src="landmarks.js?v=24"></script><script src="canopy.js?v=24"></script><script src="shrine.js?v=24"></script><script src="diorama.js?v=25"></script><script src="mini-software.js?v=24"></script><script src="render.js?v=24"></script>
-<script src="profile.js?v=29"></script><script src="guide-views.js?v=29"></script><script src="terrain.js?v=29"></script><script src="narration.js?v=28"></script><script src="microphone.js?v=28"></script><script src="semantic.js?v=22"></script><script src="qwen/phrases.js?v=22"></script><script src="rewrite.js?v=22"></script><script src="tour-stories.js?v=22"></script><script src="topic-questions.js?v=22"></script>
-<script src="en-cards.js?v=1"></script><script src="en-conversation.js?v=1"></script><script src="en-speech.js?v=1"></script>
+<script src="profile.js?v=29"></script><script src="guide-views.js?v=29"></script><script src="terrain.js?v=29"></script><script src="narration.js?v=29"></script><script src="microphone.js?v=28"></script><script src="semantic.js?v=22"></script><script src="qwen/phrases.js?v=22"></script><script src="rewrite.js?v=22"></script><script src="tour-stories.js?v=22"></script><script src="topic-questions.js?v=22"></script>
+<script src="en-cards.js?v=1"></script><script src="en-conversation.js?v=1"></script><script src="en-speech.js?v=2"></script>
 <script src="tour.js?v=22"></script><script src="conversation.js?v=28"></script><script src="geo.js?v=22"></script><script src="arrival.js?v=28"></script><script src="trails.js?v=29"></script><script src="site-view.js?v=29"></script><script src="audio-log.js?v=29"></script>
-<script src="field.js?v=29"></script><script src="app.js?v=29"></script>
+<script src="field.js?v=29"></script><script src="app.js?v=30"></script>
 </body></html>

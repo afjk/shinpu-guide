@@ -1,7 +1,11 @@
 // Web Audio streams the sentences produced in a local Worker. A blocked AudioContext
 // can still play the same PCM using the built-in player after a second tap.
-window.makeNarration=function({player,status,timing,continuous=()=>false,trace=()=>{}}) {
+window.makeNarration=function({player,status,timing,continuous=()=>false,trace=()=>{},english=false}) {
+  const readyLabel=english?'Vincent · On device':'端末内で音声合成'
+  const failedLabel=english?'Vincent unavailable':'音声合成を準備できませんでした'
   let engine=null,ready=false,context=null,active=null,sequence=0,initTimer
+  const phraseTimeout=english?30000:15000
+  const coldTimeout=english?120000:50000
   const label=text=>status.textContent=text
   // Keep the diagnostic boundary small: only clocks, counters and device states.
   function snapshot(){
@@ -25,17 +29,18 @@ window.makeNarration=function({player,status,timing,continuous=()=>false,trace=(
   function boot(){
     if(engine)return true
     record('tts-boot')
-    label('音声合成を準備中…　初回は約11 MB')
+    label(english?'Loading Vincent… 33 MB on first use':'音声合成を準備中…　初回は約11 MB')
     try{
-      const worker=engine=new Worker('tts/worker.js?v=22',{type:'module'})
-      initTimer=setTimeout(()=>failed(worker),45000)
+      const worker=engine=english?new Worker('vincent/worker.mjs?v=1',{type:'module'}):
+        new Worker('tts/worker.js?v=22',{type:'module'})
+      initTimer=setTimeout(()=>failed(worker),english?90000:45000)
       worker.onerror=worker.onmessageerror=()=>failed(worker)
       worker.onmessage=({data})=>{
         if(engine!==worker)return
         if(data.type==='ready'){
           clearTimeout(initTimer);ready=true
           record('tts-ready')
-          label('端末内で音声合成')
+          label(readyLabel)
           return
         }
         if(data.type==='error'&&data.id==null){failed(worker);return}
@@ -47,7 +52,7 @@ window.makeNarration=function({player,status,timing,continuous=()=>false,trace=(
       return true
     }catch{
       record('tts-failed')
-      label('音声合成を準備できませんでした')
+      label(failedLabel)
       return false
     }
   }
@@ -57,7 +62,7 @@ window.makeNarration=function({player,status,timing,continuous=()=>false,trace=(
     worker.terminate()
     engine=null;ready=false
     record('tts-failed')
-    label('音声合成を準備できませんでした')
+    label(failedLabel)
     if(active)fallback(active)
   }
   function audioSession(type){
@@ -121,7 +126,7 @@ window.makeNarration=function({player,status,timing,continuous=()=>false,trace=(
     }
     if(job.utterance){
       window.speechSynthesis?.cancel()
-      label(ready?'端末内で音声合成':'音声合成を準備できませんでした')
+      label(ready?readyLabel:failedLabel)
     }
     audioSession(continuous()?'play-and-record':'auto')
   }
@@ -131,7 +136,15 @@ window.makeNarration=function({player,status,timing,continuous=()=>false,trace=(
     record('fallback')
     clearTimeout(job.timer);clearTimeout(job.resumeTimer)
     stopSources(job)
-    if(job.started){job.error('読み上げが中断されました。もう一度お試しください。');return}
+    if(job.started){
+      job.error(english?'Playback interrupted. Tap Replay to try again.':'読み上げが中断されました。もう一度お試しください。')
+      return
+    }
+    if(english){
+      stop()
+      job.unavailable()
+      return
+    }
     // Never pass text to a remote TTS provider. Only a local Japanese voice is eligible.
     const fail=()=>{
       if(active!==job)return
@@ -217,10 +230,10 @@ window.makeNarration=function({player,status,timing,continuous=()=>false,trace=(
     player.onerror=()=>{
       if(active!==job)return
       record('manual-error')
-      job.error('再生できませんでした。もう一度お試しください。')
+      job.error(english?'Could not play audio. Tap Replay to try again.':'再生できませんでした。もう一度お試しください。')
     }
     player.src=job.url
-    label('端末内で音声合成')
+    label(readyLabel)
     job.controls()
   }
   // A queued source, and even a 'running' context, do not prove that audio
@@ -295,7 +308,7 @@ window.makeNarration=function({player,status,timing,continuous=()=>false,trace=(
         if(!job.started){
           job.started=true
           const when=performance.now()+1000*(Math.max(0,at-context.currentTime)+onset)
-          label('端末内で音声合成')
+          label(readyLabel)
           timing(Math.round(when-job.start),job.speechEnd==null?null:Math.round(when-job.speechEnd))
           job.playing('')
         }
@@ -321,7 +334,7 @@ window.makeNarration=function({player,status,timing,continuous=()=>false,trace=(
     const onset=Math.max(0,first)/rate
     job.chunks.push({pcm,onset,text})
     job.complete=last
-    if(!last)job.timer=setTimeout(()=>{if(active===job&&!job.complete&&!job.fallback)failed(engine)},15000)
+    if(!last)job.timer=setTimeout(()=>{if(active===job&&!job.complete&&!job.fallback)failed(engine)},phraseTimeout)
     if(job.manual)manual(job)
     else schedule(job)
   }
@@ -333,11 +346,11 @@ window.makeNarration=function({player,status,timing,continuous=()=>false,trace=(
     record('play')
     if(!boot()){fallback(job);return}
     const worker=engine
-    job.timer=setTimeout(()=>{if(active===job&&!job.chunks.length&&!job.fallback)failed(worker)},ready?15000:50000)
+    job.timer=setTimeout(()=>{if(active===job&&!job.chunks.length&&!job.fallback)failed(worker)},ready?phraseTimeout:coldTimeout)
     const {id,text,voice,tone}=job
     try{worker.postMessage({type:'speak',id,text,voice,tone})}
     catch{failed(worker)}
   }
-  boot()
-  return {play,stop,prime,reset,snapshot}
+  if(!english)boot()
+  return {play,stop,prime,reset,snapshot,prepare:boot}
 }

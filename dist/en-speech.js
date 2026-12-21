@@ -1,7 +1,47 @@
 'use strict'
-// English uses installed voices and language packs only. Neither adapter
-// passes audio or visitor text to a network speech service.
-window.makeEnglishNarration=function({status,timing,continuous=()=>false,trace=()=>{},voicesChanged}){
+// Vincent uses the same PCM playback, gesture unlock, map cues and recovery
+// path as the Japanese guide. A user may also opt into an installed voice.
+window.makeEnglishNarration=function(options){
+  let current
+  const labels=new Map()
+  function channel(name){
+    return {set textContent(label){
+      labels.set(name,label)
+      if(current===name)options.status.textContent=label
+    }}
+  }
+  const device=makeDeviceNarration({...options,status:channel('device')})
+  const guide=window.makeNarration({...options,status:channel('vincent'),english:true})
+  const engine=()=>current==='device'?device:guide
+  function select(name){
+    current=name
+    options.status.textContent=labels.get(name)||'Vincent'
+  }
+  const installed=voice=>voice!=='vincent'&&device.voices().some(v=>v.voiceURI===voice)
+  function prepare(voice){
+    select(installed(voice)?'device':'vincent')
+    if(current==='vincent')guide.prepare()
+  }
+  function play(job){
+    engine().stop()
+    if(installed(job.voice)){
+      select('device')
+      return device.play(job)
+    }
+    select('vincent')
+    guide.play({...job,unavailable(){
+      // Switch only before the first sound. No remote or implicit voices.
+      select('device')
+      device.play({...job,voice:'',playing:()=>job.playing('Vincent is unavailable. Using an English voice on this device.'),
+        error:()=>job.error('Vincent could not load. Check your connection and tap Replay, or follow the text.')})
+    }})
+  }
+  return {play,prepare,voices:device.voices,stop:()=>engine().stop(),
+    prime:()=>engine().prime(),snapshot:()=>engine().snapshot(),
+    reset(){guide.reset();device.reset()}}
+}
+
+function makeDeviceNarration({status,timing,continuous=()=>false,trace=()=>{},voicesChanged}){
   const synth=window.speechSynthesis
   const rates={standard:1,soft:.88,clear:1.1}
   let active=null, sequence=0

@@ -10,15 +10,17 @@
 
 Use **English** in the header or open the [English guide](https://afjk.github.io/shinpu-guide/?lang=en). Pick any of the 15 stops, follow a suggested question or try “Who built this castle?”, “Tell me about number 6”, “Compare 1 and 2” or “Show the shrine steps”. On site, ask “Where am I?” with location enabled. Routes are estimates. Follow local signs.
 
-The Voice menu lists English voices installed on the device. The mic and hands-free Chat require on-device English speech recognition. If unavailable, type or use keyboard dictation, which follows your keyboard’s privacy settings. This is an independent guide based on the Japanese sources linked in Help.
+Vincent (Kitten TTS 2 Nano) narrates in English on your device. The first use loads about 33 MB including ONNX Runtime. **Voice → Preview** plays a sample. You can change the reading speed or select an installed English voice. If Vincent cannot start, the guide tries a local English voice and keeps the text on screen. The mic and hands-free Chat require on-device English speech recognition. If unavailable, type or use keyboard dictation, which follows your keyboard’s privacy settings. This is an independent guide based on the Japanese sources linked in Help.
 
 画面上部の English / 日本語で切り替えます。優先順位は URL の `?lang=en` または `?lang=ja`、このブラウザで選んだ言語、ブラウザの表示言語（英語の場合のみ英語、その他は日本語）です。URL の指定だけでは言語設定は書き換えません。言語を切り替えると再読み込みで会話と測位を終了し、選択中の地点があればその言語で表示します。地点を直接開くリンクは `?lang=en&stop=6` の形式で、自動再生はしません。散策路や季節等の URL 指定も併用できます。
 
 英語版は日本語版と同じ15地点と79枚のカードに対応しています。`dist/en-cards.js` に同じ ID で質問と解説を用意し、地点の出典、標高グリッド、散策路、現在地判定を共有します。地名は英語名とローマ字で示します。翻訳・解説は公認を受けていません。原文を更新するときは対応する ID の訳、関連する質問・候補、視点切り替えも確認してください。
 
-英語の質問は `dist/en-conversation.js` で番号、別名、キーワード、直前の話題から端末内で照合します。対象外の質問や言い回しによっては答えられません。英語版では日本語用の Ruri、chibi、Qwen のモデルを起動しません。読み上げは端末の英語音声と3段階の速度を選択できます。音声入力と連続会話は、ブラウザが端末内認識と利用可能な英語パックを確認できた場合のみ開始します。外部の認識サービスへ自動で切り替えません。非対応環境では文字入力やキーボードの音声入力を案内します。以下の日本語モデルの記述と数値は日本語版のものです。
+英語の質問は `dist/en-conversation.js` で番号、別名、キーワード、直前の話題から端末内で照合します。対象外の質問や言い回しによっては答えられません。英語版では日本語用の Ruri、chibi、Qwen のモデルを起動しません。英語の標準音声は Kitten TTS 2 Nano の Vincent です。文ごとに端末内の Worker で合成し、再生に合わせて地形の視点を変えます。Voice で速度を3段階から選んだり、端末にある英語音声に切り替えたりできます。初回は Vincent が選択され、以降は新しいメニューでの選択を記憶します。読み上げ開始前に合成に失敗したときは、端末内で利用できる英語音声を試します。音声入力と連続会話は、ブラウザが端末内認識と利用可能な英語パックを確認できた場合のみ開始します。外部の認識サービスへ自動で切り替えません。非対応環境では文字入力やキーボードの音声入力を案内します。以下の日本語モデルの記述と数値は日本語版のものです。
 
-テストは `node tools/check-en-conversation.mjs`、`node tools/check-en-speech.mjs`、`node tools/check-en-app.mjs`。音声APIと画面の自動テストは模擬環境です。端末で確認する際は、音声の選択、停止と再生、非対応時の入力案内、表示幅、現在地の質問、日本語への復帰を確認してください。
+ビルド時に `node tools/prepare-vincent.mjs` が固定リビジョンのモデルと話者データを取得し、SHA-256 を照合して Vincent だけを抽出します。オフラインで再ビルドするには、元の `kitten_tts_2_nano_en.onnx` と `voices_en.npz` を置いたディレクトリを `KITTEN_DIR` に指定します。検証済みの出力が残っている場合も再取得は不要です。配信時はすべて同じサイトから読み込みます。モデルと話者は計約18 MB、既存の ONNX Runtime Web を含めると初回約33 MBです。英語の発音辞書はガイドの語彙に絞っています。英文を追加したときは `dist/vincent/phonemes.mjs` と `tools/check-vincent-words.mjs` も確認してください。[音声の出典とライセンス](dist/vincent/NOTICE.txt)
+
+テストは `node tools/check-vincent-words.mjs`、`node tools/check-vincent.mjs`（実モデル）、`node tools/check-en-conversation.mjs`、`node tools/check-en-speech.mjs`、`node tools/check-en-app.mjs`。音声APIと画面の自動テストは模擬環境です。端末で確認する際は、音声の選択、停止と再生、非対応時の入力案内、表示幅、現在地の質問、日本語への復帰を確認してください。
 
 ## 絵地図で四季を見る
 
