@@ -7,3 +7,6 @@ __pycache__/
 *.gguf
 /dist/vincent/model.onnx
 /dist/vincent/voice.bin
+/dist/en-asr/encoder_model_quantized.onnx
+/dist/en-asr/decoder_model_merged_quantized.onnx
+/dist/en-asr/vocab.json

@@ -1,0 +1,22 @@
+Shinpu Castle guide • English speech recognition
+
+Moonshine Tiny (English) by Useful Sensors, Inc. (Moonshine AI)
+https://huggingface.co/moonshine-ai/moonshine-tiny
+https://github.com/moonshine-ai/moonshine/blob/main/LICENSE (Section 1)
+Quantized ONNX conversion and tokenizer by onnx-community
+https://huggingface.co/onnx-community/moonshine-tiny-ONNX/tree/a6da1241cd305dcd64eab1edbd615f2bb9aabb95
+License: MIT. See LICENSE.txt in this directory.
+
+The two ONNX files are unchanged. The ID-to-token table in vocab.json
+was extracted from tokenizer.json for local decoding. Other tokenizer
+metadata and merge rules are omitted.
+
+SHA-256 of the source files
+c6fc4b7bc5af75c0591fd157a1f3829b533d18e9769a888fd95a62e470dd4f4a  onnx/encoder_model_quantized.onnx
+eed87831c3a6103534aae7d47a5d485025c659a1323901513961c39fe8a1a367  onnx/decoder_model_merged_quantized.onnx
+7b913404bdd039af4756783218af4440bc07fb7d6d8258d677e34f95b3ec416f  tokenizer.json
+
+SHA-256 of the derived file
+608ca83fc874507e0ff72d0505dc39d9cc95b100e0ce979dbc1625aedd94b532  vocab.json
+
+ONNX Runtime Web – see ../search/ORT-LICENSE.txt and ../search/ORT-Notices.txt

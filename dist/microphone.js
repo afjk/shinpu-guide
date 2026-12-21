@@ -1,14 +1,28 @@
 // One-shot by default. Hands-free mode reuses one local stream across alternating turns.
-window.makeVoiceInput=function({ask,silence,note,prime,prepareSearch,started,trace=()=>{}}){
+window.makeEnglishVoiceInput=options=>window.makeVoiceInput(options,true)
+window.makeVoiceInput=function({ask,silence,note,prime,prepareSearch,started,trace=()=>{}},en=false){
   const el=id=>document.getElementById(id)
   const mic=el('mic'), conversation=el('conversation'), prompt=el('privacy'), status=el('voice-status')
   const input=el('input'), chooseKeyboard=el('dictate')
   const safari=/iPad|iPhone|iPod/.test(navigator.userAgent)||
     (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)
-  const settings=safari?'Safariでページメニュー →「ウェブサイトの設定」→「マイク」を開き、「確認」か「許可」を選んでから、もう一度お試しください。':
+  const settings=en?(safari?
+    'In Safari, open the page menu, choose Website Settings, then set Microphone to Ask or Allow. Try again.':
+    'Check microphone access in your browser’s site settings and your device’s privacy settings, then try again.'):
+    safari?'Safariでページメニュー →「ウェブサイトの設定」→「マイク」を開き、「確認」か「許可」を選んでから、もう一度お試しください。':
     'アドレスバーのサイト設定と端末のプライバシー設定で、このサイトのマイク利用を確認してください。'
-  const keyboardHelp='質問欄にカーソルが出たら、キーボードのマイクを押して話し、送信してください。'
-  const details={
+  const keyboardHelp=en?'Type a question, or use your keyboard’s microphone and tap Send.':'質問欄にカーソルが出たら、キーボードのマイクを押して話し、送信してください。'
+  const details=en?{
+    permission:['Microphone access denied',settings],
+    blocked:['Microphone access blocked',window.top!==window.self?'Open the guide directly in your browser.':keyboardHelp],
+    unsupported:['Microphone unavailable','Open the guide over HTTPS in your browser. '+keyboardHelp],
+    missing:['No microphone found','Connect a microphone and check the input device.'],
+    busy:['Microphone unavailable','End any calls or recordings and try again.'],
+    stream:['No microphone signal','Check the microphone connection and mute switch. '+keyboardHelp],
+    model:['Speech recognition unavailable','Check your connection and try loading the English model again. '+keyboardHelp],
+    recognize:['Could not recognize speech','Try a shorter question. '+keyboardHelp],
+    waiting:['Waiting for microphone access',settings]
+  }:{
     permission:['マイクを利用できません',settings],
     blocked:['このページではマイクが制限されています',window.top!==window.self?'ブラウザで直接開いてください。':'この画面ではマイクの許可をリクエストできません。キーボードの音声入力をお試しください。'],
     unsupported:['マイクを呼び出せません','安全な接続でガイドを直接開くか、キーボードの音声入力をお試しください。'],
@@ -19,16 +33,35 @@ window.makeVoiceInput=function({ask,silence,note,prime,prepareSearch,started,tra
     recognize:['音声認識を完了できません','質問を短く区切って再試行するか、キーボードの音声入力をお試しください。'],
     waiting:['マイクの許可を確認できません',settings]
   }
+  const words=en?{
+    chat:'Chat',end:'End chat',ended:'Chat ended.',ask:'Ask by voice',finish:'Finish speaking',cancel:'Cancel voice input',
+    agree:'Use microphone',retry:'Try again',title:'Hands-free chat',start:'Start chat',restart:'Retry chat',
+    single:'Tap Use microphone, then allow access. Speak when you see “Listening”. Your question is submitted when you stop speaking.',
+    continuous:'Allow microphone access. Speak when you see “Listening”. The microphone stays connected but is muted while the guide speaks. Say “Goodbye” or tap End chat to stop. Chat ends after 30 seconds of silence.',
+    permission:'Requesting microphone…',preparing:'Starting microphone…',listening:'Listening…',
+    loading:'Loading English speech recognition…',decoding:'Recognizing…',
+    repeat:'Please try again.',miss:'I didn’t catch that. Please try again.',empty:'No speech detected. Tap the microphone to try again.',
+    endedMiss:'Chat ended because I couldn’t hear you.',idle:'Chat ended after 30 seconds of silence.'
+  }:{
+    chat:'会話モード',end:'会話終了',ended:'会話を終了しました。',ask:'音声で質問',finish:'話し終えて送信',cancel:'音声入力を中止',
+    agree:'マイクを使う',retry:'再試行',title:'会話モード',start:'会話を始める',restart:'会話を再試行',
+    single:'「マイクを使う」を押し、許可画面が出たら「許可」を選んでください。話し終えると質問を送信します。',
+    continuous:'マイクの接続を保ち、案内が終わるたびに次の声を待ちます。読み上げ中は聞き取りません。「会話終了」を押すか「おしまい」と話すと終了します。30秒間声がないと自動で終了します。',
+    permission:'マイクの許可を確認中…',preparing:'マイクを準備しています…',listening:'聞いています',
+    loading:'音声認識を準備中です。初回は約18 MBを読み込みます。',decoding:'質問を読み取っています…',
+    repeat:'もう一度お話しください。',miss:'うまく聞き取れませんでした。もう一度お話しください。',empty:'声が聞こえませんでした。マイクを押して、もう一度お話しください。',
+    endedMiss:'声を聞き取れなかったので、会話を終了しました。',idle:'30秒間声がなかったので、会話を終了しました。'
+  }
   let session=null,seq=0,agreed=false,engine=null,requestConversation=false
   function ui(label='',recording=false){
     const ongoing=!!session?.continuous
-    conversation.textContent=ongoing?'会話終了':'会話モード'
+    conversation.textContent=ongoing?words.end:words.chat
     conversation.setAttribute('aria-pressed',String(ongoing))
     mic.disabled=ongoing&&!recording
     status.hidden=!label
     el('voice-state').textContent=label
     mic.classList.toggle('active',!!label)
-    mic.setAttribute('aria-label',recording?'話し終えて送信':label?'音声入力を中止':'音声で質問')
+    mic.setAttribute('aria-label',recording?words.finish:label?words.cancel:words.ask)
     mic.title=mic.getAttribute('aria-label')
     el('meter').hidden=!recording
     el('finish-voice').hidden=!recording
@@ -40,19 +73,15 @@ window.makeVoiceInput=function({ask,silence,note,prime,prepareSearch,started,tra
   function explain(kind,code='',continuous=false){
     requestConversation=continuous
     const info=details[kind]
-    el('voice-title').textContent=info?info[0]:'音声で質問'
-    el('voice-copy').textContent=info?info[1]:'「マイクを使う」を押し、許可画面が出たら「許可」を選んでください。話し終えると質問を送信します。'
+    el('voice-title').textContent=info?info[0]:continuous?words.title:words.ask
+    el('voice-copy').textContent=info?info[1]:continuous?words.continuous:words.single
     el('mic-code').textContent=code
     el('mic-code').hidden=!code
-    el('agree').textContent=info?'再試行':'マイクを使う'
-    if(continuous){
-      if(!info)el('voice-title').textContent='会話モード'
-      el('voice-copy').textContent=(info?info[1]+' ':'')+
-        'マイクの接続を保ち、案内が終わるたびに次の声を待ちます。読み上げ中は聞き取りません。「会話終了」を押すか「おしまい」と話すと終了します。30秒間声がないと自動で終了します。'
-      el('agree').textContent=info?'会話を再試行':'会話を始める'
-    }
+    el('agree').textContent=continuous?(info?words.restart:words.start):(info?words.retry:words.agree)
+    if(continuous&&info&&!en)el('voice-copy').textContent+=' '+words.continuous
     el('agree').hidden=['blocked','unsupported'].includes(kind)
     el('direct-guide').hidden=window.top===window.self
+    if(en&&!el('direct-guide').hidden)el('direct-guide').href=location.href
     if(!prompt.open)prompt.showModal()
   }
   function stopTracks(stream){
@@ -69,10 +98,16 @@ window.makeVoiceInput=function({ask,silence,note,prime,prepareSearch,started,tra
     s.context=null
     s.source=s.processor=s.silent=null
   }
+  function cancelRecognition(s){
+    if(en&&s.phase==='transcribing'){
+      try{engine?.postMessage({type:'cancel',id:s.id})}catch{}
+    }
+  }
   function stop(){
     if(!session)return
     const s=session
     session=null
+    cancelRecognition(s)
     trace('mic-end',{continuous:s.continuous})
     stopCapture(s)
     if(s.continuous&&navigator.audioSession){
@@ -103,6 +138,7 @@ window.makeVoiceInput=function({ask,silence,note,prime,prepareSearch,started,tra
     // A map pin may be chosen before permission or the worklet is ready.
     if(!s.processor){s.deferred='wait';return}
     clearTimeout(s.timer)
+    cancelRecognition(s)
     if(s.phase!=='waiting')trace('mic-pause',{continuous:true})
     s.phase='waiting'
     s.frames=[]
@@ -110,7 +146,7 @@ window.makeVoiceInput=function({ask,silence,note,prime,prepareSearch,started,tra
     enable(s,false)
     ui()
     // Do not leave a microphone session open if a reply never completes.
-    s.timer=setTimeout(()=>{if(s===session)end('会話を終了しました。')},120000)
+    s.timer=setTimeout(()=>{if(s===session)end(words.ended)},120000)
   }
   function resume(){
     const s=session
@@ -132,22 +168,26 @@ window.makeVoiceInput=function({ask,silence,note,prime,prepareSearch,started,tra
     trace('mic-listen',{continuous:s.continuous})
     Object.assign(s,{id:++seq,phase:'recording',frames:[],total:0,voiced:0,quiet:0,floor:0.001,heard:false})
     el('meter-fill').style.transform='scaleX(0)'
-    ui('聞いています',true)
+    ui(words.listening,true)
     s.timer=setTimeout(()=>{
       if(s!==session||s.phase!=='recording')return
       if(!s.total)fail(s,'stream','NoAudioFrames')
-      else if(s.continuous)end('30秒間声がなかったので、会話を終了しました。')
+      else if(s.continuous)end(words.idle)
       else finish(s)
     },s.continuous?30000:12500)
   }
   function missed(s){
     if(!s.continuous){stop();return}
-    if(++s.misses>=3){end('声を聞き取れなかったので、会話を終了しました。');return}
+    if(++s.misses>=3){end(words.endedMiss);return}
     pause()
-    note('もう一度お話しください。')
+    note(words.repeat)
     resume()
   }
   function isEnd(text,kana){
+    if(en){
+      const phrase=(text||'').toLowerCase().replace(/[.,!?]/g,'').replace(/[-‐‑]/g,' ').replace(/\s+/g,' ').trim()
+      return /^(?:please )?(?:(?:end|stop|quit)(?: (?:the )?(?:chat|conversation|guide))?|(?:and|n) chat|good ?bye)(?: please)?$/.test(phrase)
+    }
     const clean=t=>(t||'').normalize('NFKC').replace(/[\s、。,.!?「」]/g,'')
     return /^(?:会話(?:モード)?(?:を|は)?)?(?:終了|しゅうりょう|おしまい|お終い|終わり|終り|やめて|止めて|ストップ|もういい)(?:して|です|にして|してください|よ)?$/.test(clean(text))||
       /^(?:カイワ(?:モード)?[ヲオワ]?)?(?:シュウリョウ|シュ[ーウ]リョー|オシマイ|オワリ|ヤメテ|トメテ|ストップ|モウイイ)(?:シテ|デス|ニシテ|シテクダサイ|ヨ)?$/.test(clean(kana))
@@ -160,9 +200,10 @@ window.makeVoiceInput=function({ask,silence,note,prime,prepareSearch,started,tra
   function startEngine(s){
     if(engine)return true
     try{
-      const w=engine=new Worker('asr/worker.js?v=23',{type:'module'})
+      const w=engine=en?new Worker('en-asr/worker.mjs?v=1',{type:'module'}):
+        new Worker('asr/worker.js?v=23',{type:'module'})
       w.ready=false
-      w.onerror=()=>{
+      w.onerror=w.onmessageerror=()=>{
         if(engine!==w)return
         resetEngine(w)
         if(session)fail(session,'model','WorkerError')
@@ -171,7 +212,7 @@ window.makeVoiceInput=function({ask,silence,note,prime,prepareSearch,started,tra
         if(engine!==w)return
         if(data.type==='ready'){
           w.ready=true
-          if(session?.phase==='transcribing')ui('質問を読み取っています…')
+          if(session?.phase==='transcribing')ui(words.decoding)
           return
         }
         if(data.type==='error'&&data.id==null){
@@ -182,11 +223,12 @@ window.makeVoiceInput=function({ask,silence,note,prime,prepareSearch,started,tra
         if(session?.phase!=='transcribing'||session.id!==data.id)return
         if(data.type==='error'){resetEngine(w);fail(session,'recognize','RecognitionError');return}
         if(data.type!=='result')return
+        if(en)session.phase='recognized'
         const text=data.text?.trim(),speechEnd=session.lastVoiced
-        if(session.continuous&&isEnd(text,data.kana)){end('会話を終了しました。');return}
+        if(session.continuous&&isEnd(text,data.kana)){end(words.ended);return}
         if(!text||!/[ぁ-んァ-ヶ一-龯0-9a-z]/i.test(text)){
           if(session.continuous)missed(session)
-          else{stop();note('うまく聞き取れませんでした。もう一度お話しください。')}
+          else{stop();note(words.miss)}
           return
         }
         session.misses=0
@@ -222,7 +264,7 @@ window.makeVoiceInput=function({ask,silence,note,prime,prepareSearch,started,tra
     if(s.voiced<0.09||!s.frames.length){
       if(s.continuous){missed(s);return}
       stop()
-      note('声が聞こえませんでした。マイクを押して、もう一度お話しください。')
+      note(words.empty)
       return
     }
     // Keep a short tail after speech, not the entire endpoint detection window.
@@ -230,13 +272,13 @@ window.makeVoiceInput=function({ask,silence,note,prime,prepareSearch,started,tra
     const tail=Math.round(Math.max(0,s.quiet-0.24)*16000)
     const pcm=raw.subarray(0,raw.length-tail)
     s.frames=[]
-    ui(engine.ready?'質問を読み取っています…':'音声認識を準備中です。初回は約18 MBを読み込みます。')
+    ui(engine.ready?words.decoding:words.loading)
     s.timer=setTimeout(()=>{
       if(session!==s)return
       const ready=engine.ready
       resetEngine(engine)
       fail(s,ready?'recognize':'model','Timeout')
-    },45000)
+    },en&&!engine.ready?90000:45000)
     try{engine.postMessage({type:'recognize',id:s.id,pcm},[pcm.buffer])}
     catch{fail(s,'recognize','PostMessageError')}
   }
@@ -259,7 +301,7 @@ window.makeVoiceInput=function({ask,silence,note,prime,prepareSearch,started,tra
       s.quiet+=seconds
     }
     if(now>0.6&&s.quiet>0.4&&s.voiced<0.09)s.voiced=0
-    if(s.continuous&&!s.heard){
+    if((s.continuous||en)&&!s.heard){
       if(s.voiced<0.12){
         // Keep just enough pre-roll to preserve the start of a word after a long pause.
         while(s.total>s.rate*0.55&&s.frames.length>1)s.total-=s.frames.shift().length
@@ -267,8 +309,10 @@ window.makeVoiceInput=function({ask,silence,note,prime,prepareSearch,started,tra
         return
       }
       s.heard=true
-      clearTimeout(s.timer)
-      s.timer=setTimeout(()=>finish(s),12500)
+      if(s.continuous){
+        clearTimeout(s.timer)
+        s.timer=setTimeout(()=>finish(s),12500)
+      }
     }
     if((s.voiced>=0.12&&s.quiet>=0.75)||now>=12||(now>7&&s.voiced<0.09))finish(s)
   }
@@ -284,7 +328,7 @@ window.makeVoiceInput=function({ask,silence,note,prime,prepareSearch,started,tra
     agreed=true
     const ctx=s.context
     if(!ctx){fail(s,'stream','AudioContextUnavailable');return}
-    ui('マイクを準備しています…')
+    ui(words.preparing)
     s.timer=setTimeout(()=>fail(s,'stream','AudioStartTimeout'),8000)
     if(!startEngine(s))return
     try{
@@ -333,7 +377,7 @@ window.makeVoiceInput=function({ask,silence,note,prime,prepareSearch,started,tra
         NotReadableError:'busy',AbortError:'busy',OverconstrainedError:'missing'})[e.name]||'busy'
       fail(s,kind,e.name||'MicrophoneError')
     }
-    ui('マイクの許可を確認中…')
+    ui(words.permission)
     // Both calls are in the tap handler. No model fetch or permission query before the prompt.
     try{
       const access=navigator.mediaDevices.getUserMedia({audio:true,video:false})
@@ -353,14 +397,14 @@ window.makeVoiceInput=function({ask,silence,note,prime,prepareSearch,started,tra
     else start()
   }
   conversation.onclick=()=>{
-    if(session?.continuous){end('会話を終了しました。');return}
+    if(session?.continuous){end(words.ended);return}
     stop()
     silence()
     explain('', '', true)
   }
   el('agree').onclick=()=>{prompt.close();start(requestConversation)}
   el('cancel').onclick=()=>prompt.close()
-  el('cancel-voice').onclick=()=>session?.continuous?end('会話を終了しました。'):stop()
+  el('cancel-voice').onclick=()=>session?.continuous?end(words.ended):stop()
   el('finish-voice').onclick=()=>{if(session)finish(session)}
   chooseKeyboard.onclick=()=>{
     prompt.close()

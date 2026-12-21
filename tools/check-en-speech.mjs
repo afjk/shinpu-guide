@@ -2,7 +2,6 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import vm from 'node:vm'
-import {setImmediate as tick} from 'node:timers/promises'
 
 const source=readFileSync(new URL('../dist/en-speech.js',import.meta.url),'utf8')
 const controls={},events={},timers=new Map()
@@ -27,7 +26,6 @@ function el(id){
     setAttribute(k,v){this.attrs[k]=v},addEventListener(k,fn){this['on'+k]=fn},
     showModal(){this.open=true},close(){this.open=false},focus(){this.onfocus()}}
 }
-const click=id=>el(id).onclick()
 const on=(k,fn)=>events[k]=fn
 const spoken=[],cues=[],errors=[],traces=[],latencies=[]
 let voices=[],ready=[],completed=0,played=0,cancelled=0
@@ -135,109 +133,3 @@ guide.reset()
 worker.emit({type:'ready'})
 assert.equal(timers.size,0)
 console.log('Vincent default, cancellation, voice choice, local fallback and retry OK')
-
-const questions=[],recordings=[],checks=[]
-let note='',available='unavailable',greetings=0
-function voiceInput(){
-  return env.makeEnglishVoiceInput({trace,ask:text=>questions.push(text),note:s=>{note=s},
-    silence(){note=''},started(){greetings++}})
-}
-let mic=voiceInput()
-click('mic')
-assert(el('privacy').open&&el('agree').hidden)
-assert.match(el('voice-copy').textContent,/keyboard/)
-click('dictate')
-assert.match(note,/keyboard/)
-class Recognition{
-  static async available(opts){checks.push(opts);return available}
-  processLocally=false
-  start(){recordings.push(this)}
-  abort(){this.aborted=true}
-  stop(){this.stopped=true}
-  answer(text){this.onresult({results:[Object.assign([{transcript:text}],{isFinal:true})]})}
-}
-env.SpeechRecognition=Recognition
-mic=voiceInput()
-click('mic')
-await tick()
-assert(el('agree').hidden&&el('privacy').open)
-assert(checks.every(c=>c.processLocally&&c.langs.length===1))
-assert.equal(recordings.length,0)
-click('cancel')
-available='available'
-click('mic')
-click('cancel')
-await tick()
-assert(!el('privacy').open)
-assert.equal(recordings.length,0)
-click('mic')
-await tick()
-assert(!el('agree').hidden)
-click('agree')
-let r=recordings.at(-1)
-assert(r.processLocally&&r.lang==='en-GB')
-r.onstart()
-click('finish-voice')
-assert(r.stopped)
-r.answer('Castle question')
-r.answer('Stale result')
-assert.deepEqual(questions,['Castle question'])
-assert(!mic.active)
-click('conversation')
-await tick()
-click('agree')
-assert.equal(greetings,0)
-recordings.at(-1).onstart()
-assert(recordings.at(-1).aborted,'mic paused before speaking')
-assert.equal(greetings,1)
-assert(mic.continuous)
-function resume(){
-  const n=recordings.length
-  mic.resume()
-  wait(449)
-  assert.equal(recordings.length,n)
-  wait(1)
-  r=recordings.at(-1)
-  assert(r.processLocally)
-  r.onstart()
-  r.onaudiostart()
-}
-resume()
-assert(!mic.canAnnounce)
-wait(1600)
-assert(mic.canAnnounce)
-r.onsoundstart()
-assert(!mic.canAnnounce)
-r.answer('Who built it?')
-assert(mic.continuous&&r.aborted)
-resume()
-mic.pause()
-r.answer('Cancelled on arrival')
-resume()
-r.answer('End chat.')
-assert.deepEqual(questions,['Castle question','Who built it?'])
-assert(!mic.active)
-assert.equal(timers.size,0)
-click('conversation')
-await tick()
-click('agree')
-recordings.at(-1).onstart()
-resume()
-wait(10000)
-r.onerror({error:'no-speech'})
-resume()
-wait(20000)
-assert(!mic.active)
-assert.match(note,/30 seconds/)
-click('mic')
-r=recordings.at(-1)
-r.onerror({error:'not-allowed'})
-assert(el('privacy').open)
-assert.match(el('voice-copy').textContent,/permission/)
-click('agree')
-r=recordings.at(-1)
-events.pagehide()
-assert(r.aborted&&!mic.active)
-assert.equal(timers.size,0)
-assert(!/who built|castle question|shinpu/i.test(JSON.stringify(traces)))
-console.log('English ASR: local-only, keyboard fallback, consent, voice turns, arrival, no-speech, denied and cleanup OK')

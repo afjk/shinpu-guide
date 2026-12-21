@@ -19,9 +19,9 @@ for (const [, path] of html.matchAll(/\b(?:href|src)=["']([^"']+)["']/gi)) {
 }
 assert.match(html, /id="direct-guide" href="\.\/"/)
 for (const name of ['semantic', 'narration', 'microphone']) {
-  const worker = read(name + '.js').match(/new Worker\(['"]([^'"]+)/)
-  assert(worker, name + ' worker')
-  local(worker[1])
+  const workers = [...read(name + '.js').matchAll(/new Worker\(['"]([^'"]+)/g)]
+  assert(workers.length, name + ' worker')
+  for (const worker of workers) local(worker[1])
 }
 for (const image of ['aerial','relief']) {
   for (const suffix of ['', '-lines', '-lines-fine']) local(image + suffix + '.jpg')
