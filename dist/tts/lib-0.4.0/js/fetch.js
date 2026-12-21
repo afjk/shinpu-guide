@@ -9,7 +9,7 @@
 //
 // Fetched files are kept in the browser's Cache Storage by their hash, so a second visit downloads nothing.
 import catalog from "./catalog.js";
-import { fetchBytes } from "./load.js";
+import { fetchBytes, responseBytes } from "./load.js";
 
 export { catalog };
 
@@ -55,6 +55,13 @@ function blobId(bytes) {
   return digest("SHA-1", all);
 }
 
+async function verify(bytes, want, where, file) {
+  if (bytes.length !== want.size) throw new Error(`${where} has ${bytes.length} bytes, not the ${want.size} of ${file}`);
+  const [kind, wanted, got] = want.sha256 ? ["SHA-256", want.sha256, await digest("SHA-256", bytes)]
+                                          : ["git blob id", want.blob, await blobId(bytes)];
+  if (got !== wanted) throw new Error(`${where} has ${kind} ${got}, not the ${wanted} of ${file}`);
+}
+
 /**
  * The bytes at `where`, checked against `want`, {size, sha256} or {size, blob} (git's id), and kept in Cache Storage by
  * that hash. `cache: false` neither reads nor keeps it there; Cache Storage exists only in a browser's secure context.
@@ -64,12 +71,17 @@ async function checked(where, want, file, { progress, cache = true }) {
   // Cache Storage keys are http(s) requests; this one is never fetched, and names the content.
   const key = `https://chibi-runtime.invalid/${want.sha256 ?? `git-${want.blob}`}/${file.split("/").pop()}`;
   const kept = await store?.match(key);
-  if (kept) return new Uint8Array(await kept.arrayBuffer());
-  const bytes = await fetchBytes(where, progress);
-  if (bytes.length !== want.size) throw new Error(`${where} has ${bytes.length} bytes, not the ${want.size} of ${file}`);
-  const [kind, wanted, got] = want.sha256 ? ["SHA-256", want.sha256, await digest("SHA-256", bytes)]
-                                          : ["git blob id", want.blob, await blobId(bytes)];
-  if (got !== wanted) throw new Error(`${where} has ${kind} ${got}, not the ${wanted} of ${file}`);
+  if (kept) {
+    try {
+      const bytes = await responseBytes(kept, key, undefined, want.size);
+      await verify(bytes, want, key, file);
+      return bytes;
+    } catch {
+      await store.delete(key);
+    }
+  }
+  const bytes = await fetchBytes(where, progress, want.size);
+  await verify(bytes, want, where, file);
   await store?.put(key, new Response(bytes));
   return bytes;
 }
@@ -84,6 +96,18 @@ export async function fetchModel(name, { url, base, hub, revision, progress, cac
   const where = urlOf(name, { url, base, hub });
   if (!where) throw new Error(`${entry.name} is not uploaded yet: give { url } or { base } to fetch ${file.file} from elsewhere`);
   return checked(where, file, file.file, { progress, cache });
+}
+
+/**
+ * The bytes at `url`, checked against `want`, {size, sha256}, as a catalog name's file is: for a file of another
+ * package's, which names its own files.
+ */
+export async function fetchChecked(url, want, { progress, cache } = {}) {
+  if (!Number.isInteger(want?.size) || !/^[0-9a-f]{64}$/.test(want?.sha256 ?? "")) {
+    throw new TypeError("fetchChecked needs the file's size and SHA-256: { size, sha256 }");
+  }
+  const where = String(url);
+  return checked(where, { size: want.size, sha256: want.sha256 }, where, { progress, cache });
 }
 
 /** The text of a catalog name's file, such as "chibi-yomi:words". */

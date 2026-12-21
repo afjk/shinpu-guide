@@ -1,8 +1,8 @@
 新府城跡ガイドの端末内音声合成
 
-chibi-runtime 0.1.0 / Simulacra / Apache License 2.0
+chibi-runtime 0.4.0 / Simulacra / Apache License 2.0
 https://github.com/simulacra-inc/chibi-runtime
-https://www.npmjs.com/package/chibi-runtime/v/0.1.0
+https://www.npmjs.com/package/chibi-runtime/v/0.4.0
 ES modules use .js instead of .mjs, with local paths adjusted. SIMD and relaxed SIMD builds included.
 
 chibi-yomi / Simulacra / Apache License 2.0
@@ -14,7 +14,7 @@ SHA-256 81fe65501b38d1428b8b23b721163d4cd80a2add9789f30fa1b66f799c0e5c3e  words.
 
 chibi-tts / Simulacra / Apache License 2.0
 https://github.com/simulacra-inc/chibi-tts
-https://huggingface.co/simulacra-inc/chibi-tts/resolve/dbf18c4be44f3f77beb3187d861aacb60336462f/chibi-runtime/chibi-tts-int4.gguf
+https://huggingface.co/simulacra-inc/chibi-tts/resolve/f1d97065f3bd87586e2af41aef24e9acc8569c95/chibi-runtime/chibi-tts-int4.gguf
 SHA-256 1679d028b8a70e3fe5838b1b96be94ec3f97dd375dfd7122b038b9cdd1004fe2  chibi-tts-int4.bin
 
 Model data unmodified. License for the above components: LICENSE.txt

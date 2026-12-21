@@ -1,10 +1,11 @@
 // All assets are served by this Site. Audio is only passed to a local WebAssembly module.
 const expected = {
   "chibi-asr-int4.bin": "1d64ede8a7e205bdfc69b4dc04fdbd890b17923ac7dbd490b4057d20a16abb05",
-  "chibi_asr_bg.wasm": "6055e4a6d9b42ace02476c13e4921feb8ba173bc429f8ac9d07f360d880c1a20"
+  "chibi_asr_bg.wasm": "11d920514e2bc84df4b68d75b9c8b68fb986f543e529423c829b21b56325017f"
 }
 async function bytes(file) {
-  const response = await fetch(new URL(file, import.meta.url), {credentials:'same-origin'})
+  const path = file.endsWith('.wasm') ? file+'?v=0.4.0' : file
+  const response = await fetch(new URL(path, import.meta.url), {credentials:'same-origin'})
   if (!response.ok) throw Error('asset '+response.status)
   const buffer = await response.arrayBuffer()
   const hash = new Uint8Array(await crypto.subtle.digest('SHA-256',buffer))
@@ -14,7 +15,7 @@ async function bytes(file) {
 
 async function initialize() {
   const [lib,wasm,model] = await Promise.all([
-    import('./chibi_asr.js'), bytes('chibi_asr_bg.wasm'), bytes('chibi-asr-int4.bin')
+    import('./chibi_asr.js?v=0.4.0'), bytes('chibi_asr_bg.wasm'), bytes('chibi-asr-int4.bin')
   ])
   await lib.default({module_or_path:wasm})
   const ptr=lib.reserve(model.length)

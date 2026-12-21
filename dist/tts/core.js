@@ -1,8 +1,8 @@
 // Both acoustic and reading models are served locally, checked against the package catalog.
-import { fetchModel } from './lib/js/fetch.js'
-import { load as loadReader, runtime as readerRuntime } from './lib/js/yomi.js'
-import { load as loadSpeaker, runtime as speechRuntime } from './lib/js/tts.js'
-import { finished, sentences } from './lib/js/frontend.js'
+import { fetchModel } from './lib-0.4.0/js/fetch.js'
+import { load as loadReader, runtime as readerRuntime } from './lib-0.4.0/js/yomi.js'
+import { load as loadSpeaker, runtime as speechRuntime } from './lib-0.4.0/js/tts.js'
+import { finished, sentences } from './lib-0.4.0/js/frontend.js'
 
 const styles = {
   standard: [0, 1],

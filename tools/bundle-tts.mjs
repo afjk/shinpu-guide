@@ -1,4 +1,4 @@
-// Reproduce the static, same-origin chibi-tts bundle from chibi-runtime@0.1.0
+// Reproduce the static, same-origin chibi-tts bundle from chibi-runtime@0.4.0
 // and its catalog's original GGUF files. Do not ship the whole npm module.
 import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -14,19 +14,19 @@ const write = (file, data) => {
   writeFileSync(dest,data)
 }
 const version=JSON.parse(read('package.json')).version
-if(version!=='0.1.0')throw Error('Expected chibi-runtime 0.1.0')
+if(version!=='0.4.0')throw Error('Expected chibi-runtime 0.4.0')
 const catalog=(await import(pathToFileURL(join(root,'js/catalog.mjs')))).default
 let info='新府城跡ガイドの端末内音声合成\n\nchibi-runtime '+version+' / Simulacra / Apache License 2.0\nhttps://github.com/simulacra-inc/chibi-runtime\nhttps://www.npmjs.com/package/chibi-runtime/v/'+version+'\nES modules use .js instead of .mjs, with local paths adjusted. SIMD and relaxed SIMD builds included.\n'
-for(const name of ['tts','yomi','fetch','catalog','load']){
-  write('lib/js/'+name+'.js','// Modified for static hosting: renamed .mjs files and imports to .js.\n'+
+for(const name of ['tts','yomi','fetch','catalog','load','layer1']){
+  write('lib-0.4.0/js/'+name+'.js','// Modified for static hosting: renamed .mjs files and imports to .js.\n'+
     read('js/'+name+'.mjs').toString().replaceAll('.mjs"','.js"'))
 }
-write('lib/js/frontend.js',read('js/frontend.js'))
+write('lib-0.4.0/js/frontend.js',read('js/frontend.js'))
 write('LICENSE.txt',read('LICENSE'))
 for(const name of ['yomi','tts']){
   for(const build of ['simd','relaxed'])for(const suffix of ['.js','_bg.wasm']){
     const p='dist/'+name+'/web/'+build+'/chibi_'+name+suffix
-    write('lib/'+p,read(p))
+    write('lib-0.4.0/'+p,read(p))
   }
   const model=catalog.models.find(m=>m.name==='chibi-'+name)
   info+='\n'+model.name+' / Simulacra / Apache License 2.0\nhttps://github.com/'+model.repository+'\n'

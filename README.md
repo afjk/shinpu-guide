@@ -191,7 +191,7 @@ node tools/check-feedback.mjs
 バンドルを再現するときは、`dist/tts/SOURCES.txt` に記載した GGUF 2個と words.tsv を元のファイル名で同じフォルダに置きます。
 
 ```sh
-npm install --prefix tools --no-save --no-package-lock chibi-runtime@0.1.0
+npm install --prefix tools --no-save --no-package-lock chibi-runtime@0.4.0
 node tools/bundle-tts.mjs tools/node_modules/chibi-runtime /path/to/models
 ```
 
