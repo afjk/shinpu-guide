@@ -7,7 +7,7 @@ window.makeNarration=function({player,status,timing,continuous=()=>false}) {
     if(engine)return true
     label('音声合成を準備中…　初回は約11 MB')
     try{
-      const worker=engine=new Worker('tts/worker.js?v=10',{type:'module'})
+      const worker=engine=new Worker('tts/worker.js?v=22',{type:'module'})
       initTimer=setTimeout(()=>failed(worker),45000)
       worker.onerror=worker.onmessageerror=()=>failed(worker)
       worker.onmessage=({data})=>{

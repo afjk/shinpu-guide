@@ -21,7 +21,7 @@ window.guideView=(()=>{
     summit,shot(280,.94,-.32),shot(224,1.21,-.18),shot(175,.75,-.28),
     mound,moat,shot(260,.92,-.5),shot(177,.98,.18),shot(170,1.14,-.13),
     shot(190,1.06,-.32),shot(195,.81,-.52),cliff,shot(244,1.21,.18),
-    shot(410,.83,-.42,[420,472])
+    shot(410,.83,-.42,[420,472]),shot(92,1.14,-.22)
   ]
   const follows={
     1:[/西側|平らな場所/,upper],
@@ -60,12 +60,13 @@ window.guideView=(()=>{
     if(card==='look'){
       const look=[summit,shot(505,.58,-.52,[303,342]),thirds,
         shot(183,1.28,0,[570,110],trench),mound,shot(107,.89,-.28,[573,81],trench),
-        shot(436,1.08,-.25,[255,384]),north,north,starts[9],starts[10],cliff,thirds,north]
+        shot(436,1.08,-.25,[255,384]),north,north,starts[9],starts[10],cliff,thirds,north,
+        shot(80,1.49,0)]
       return {first:look[index]}
     }
     if(card==='why'){
       const first=({1:cliff,2:upper,3:thirds,4:entrance,5:mound,6:moat,7:starts[6],
-        10:shot(945,1.32,0,[377,335]),14:starts[13]})[pin]
+        10:shot(945,1.32,0,[377,335]),14:starts[13],15:shot(104,.86,-.34)})[pin]
       if(first)return {first}
     }
     if(view)return {first:view}

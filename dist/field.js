@@ -16,12 +16,14 @@ window.makeFieldGuide=function({map,busy,arrive,prime,stopAudio}){
   const select=el('walk-stop'), chain=el('walk-auto'), pause=el('walk-pause')
   const precision=[...document.querySelectorAll('[data-accuracy]')]
   const offsetSelect=el('walk-offset'),choices=el('walk-choices')
-  // Numbered pins describe features. Only replace their default detection
-  // areas with observation points verified on site. null = manual only.
-  const viewingAreas={}
-  const detector=makeArrival(anchors,viewingAreas)
+  const courseSelect=el('walk-course')
+  let course=null,stage=-1
+  let detector=makeArrival(anchors)
+  const trails=makeTrailPicker(map,shinpuTrails.get(params.get('route')),selection=>{
+    if(course&&selection!==course)stop()
+  })
   // Virtual stops, not walking directions. Each leg takes four seconds.
-  const order=[1,2,12,10,7,9,8,14,11,13,3,4,5,6].map(n=>n-1)
+  const order=[1,2,15,12,10,7,9,8,14,11,13,3,4,5,6].map(n=>n-1)
   const at=i=>({x:anchors[i][0],north:anchors[i][1]})
   const distance=(a,b)=>Math.hypot(a.x-b.x,a.north-b.north)
   // A synthetic offset is never an assertion about access. Pick the side
@@ -83,6 +85,7 @@ window.makeFieldGuide=function({map,busy,arrive,prime,stopAudio}){
     el('walk-open').hidden=!!mode
     write(el('walk-mode'),mode==='sim'?'GPSシミュレーション':'現地ガイド')
     el('walk-next').hidden=mode!=='sim'||picking
+    el('walk-next').disabled=!!course&&paused
     el('walk-center').hidden=mode!=='live'
     pause.hidden=picking
     pause.setAttribute('aria-label',paused?'再開':'一時停止')
@@ -95,16 +98,22 @@ window.makeFieldGuide=function({map,busy,arrive,prime,stopAudio}){
     for(const b of precision)b.setAttribute('aria-pressed',String(+b.dataset.accuracy===draft))
   }
   function labelStart(){
-    const same=mode==='sim'&&!picking&&target===+select.value&&(target<0||offset===+offsetSelect.value)
+    const route=shinpuTrails.get(courseSelect.value)
+    const same=mode==='sim'&&!picking&&route===course&&
+      (course||target===+select.value&&(target<0||offset===+offsetSelect.value))
+    el('walk-pin-fields').hidden=!!route
+    el('walk-route-note').hidden=!route
+    el('walk-pick').hidden=!!route
     offsetSelect.disabled=+select.value===-1
-    chain.disabled=offsetSelect.disabled||+offsetSelect.value===30
+    chain.disabled=!route&&(offsetSelect.disabled||+offsetSelect.value===30)
     if(chain.disabled)chain.checked=false
     el('walk-chain-label').hidden=chain.disabled
     el('walk-choice-hint').hidden=!chain.disabled
     write(el('walk-start-text'),same?'設定を反映して続ける':mode==='sim'?'この設定で試す':'シミュレーション開始')
   }
   function simulationSettings(){
-    const placed=mode==='sim'&&!picking&&target<0&&!!fix
+    const placed=mode==='sim'&&!course&&!picking&&target<0&&!!fix
+    courseSelect.value=(mode==='sim'?course:trails.current)?.id||''
     if(placed&&!placedOption){
       placedOption=document.createElement('option')
       placedOption.value='-1'
@@ -115,7 +124,7 @@ window.makeFieldGuide=function({map,busy,arrive,prime,stopAudio}){
     select.value=String(placed||target>=0?target:0)
     offsetSelect.value=String(offset)
     chooseAccuracy(accuracy)
-    chain.checked=autoWalk
+    chain.checked=mode==='sim'?autoWalk:!!courseSelect.value
     el('walk-restart').hidden=mode!=='sim'
     labelStart()
   }
@@ -148,16 +157,19 @@ window.makeFieldGuide=function({map,busy,arrive,prime,stopAudio}){
   function stop(){
     halt()
     detector.reset()
-    mode='';leg=fix=null;target=-1;paused=picking=autoWalk=false
+    mode='';leg=fix=course=null;target=stage=-1;paused=picking=autoWalk=false
     problem='';accuracy=5;offset=10
     show(null)
     configure()
   }
-  function begin(next,restart=false){
+  function begin(next,restart=false,route=null){
     halt()
-    if(mode!==next||restart){
-      detector.reset()
-      fix=null;target=-1;leg=null
+    if(mode!==next||restart||course!==route){
+      course=route
+      // Live fixes and path simulations use the same trail-side stops.
+      // The independent 10/30 m tests still exercise raw pin offsets.
+      detector=makeArrival(anchors,next==='live'||course?shinpuTrails.areas:{})
+      fix=null;target=stage=-1;leg=null
       show(null)
     }
     mode=next
@@ -181,9 +193,10 @@ window.makeFieldGuide=function({map,busy,arrive,prime,stopAudio}){
     const delta=Math.max(0,Math.min(now-lastTime,500))
     if(leg){
       leg.elapsed+=delta
-      const k=Math.min(1,leg.elapsed/4000)
+      const k=Math.min(1,leg.elapsed/(leg.segment?.duration||4000))
       const {from,to}=leg
-      simulated({x:from.x+(to.x-from.x)*k,north:from.north+(to.north-from.north)*k},now)
+      simulated(leg.segment?leg.segment.sample(k):
+        {x:from.x+(to.x-from.x)*k,north:from.north+(to.north-from.north)*k},now)
       if(k===1)leg=null
     }else if(fix){
       // Generate a fresh stationary fix without re-laying out the pins.
@@ -192,10 +205,18 @@ window.makeFieldGuide=function({map,busy,arrive,prime,stopAudio}){
   }
   function tick(){
     const now=Date.now()
-    if(!mode||paused||picking||document.hidden||modal.open){lastTime=now;return}
+    if(!mode||paused||picking||document.hidden||modal.open||trails.open){lastTime=now;return}
     if(mode==='sim')advance(now)
     lastTime=now
     if(!fix){message(problem||'現在地を取得中…',!!problem);return}
+    if(course&&(leg||target<0)){
+      offer()
+      show(fix)
+      if(leg)return message(target<0?'起点に戻っています':points[target].name+'へ移動中')
+      el('walk-next').disabled=true
+      autoWalk=false
+      return message('城内一周を終えました')
+    }
     const occupied=busy()
     const r=detector.update(fix,now,occupied)
     const name=points[r.index]?.name
@@ -211,7 +232,7 @@ window.makeFieldGuide=function({map,busy,arrive,prime,stopAudio}){
     }
     show(stale||outside?null:fix)
     const nearby=!leg&&['far','ambiguous','visited'].includes(r.state)?detector.nearby(fix,now):[]
-    offer(r.state==='visited'?(autoWalk?[]:nearby.filter(i=>i!==r.index)):nearby)
+    offer(r.state==='visited'?(autoWalk&&(!course||r.index!==4)?[]:nearby.filter(i=>i!==r.index)):nearby)
     if(centerOnFix&&shown){
       map.centerLocation()
       centerOnFix=false
@@ -223,7 +244,7 @@ window.makeFieldGuide=function({map,busy,arrive,prime,stopAudio}){
     if(leg&&(r.index!==target||r.state!=='dwell'))return message(points[target].name+'の周辺を再現中')
     if(r.state==='ambiguous')return message('聞きたい場所を選べます')
     if(r.state==='far'){
-      if(mode==='sim'&&target>=0)return message(points[target].name+'から'+offset+' m（仮）')
+      if(mode==='sim'&&!course&&target>=0)return message(points[target].name+'から'+offset+' m（仮）')
       return message(nearby.length?'近くの見どころを選べます':'地図の番号から聞けます')
     }
     if(r.state==='dwell')return message(name+'　案内まで '+r.seconds+'秒')
@@ -234,13 +255,18 @@ window.makeFieldGuide=function({map,busy,arrive,prime,stopAudio}){
       return
     }
     message(name+' 付近')
+    if(course&&stage===course.legs.length-1){
+      el('walk-next').disabled=true
+      autoWalk=false
+      return message('本丸に着きました')
+    }
     if(mode==='sim'&&autoWalk&&!occupied&&!leg&&target===r.index){
-      const next=order[order.indexOf(target)+1]
+      const next=course?course.legs[stage+1]?.index:order[order.indexOf(target)+1]
       if(next===undefined){autoWalk=false;return}
       if(quietSince===null)quietSince=now
       const remaining=5-Math.floor((now-quietSince)/1000)
-      if(remaining<=0)travel(next)
-      else message(points[next].name+'へ　あと '+remaining+'秒')
+      if(remaining<=0)nextStop()
+      else message((points[next]?.name||'起点')+'へ　あと '+remaining+'秒')
     }
   }
   function run(){
@@ -259,13 +285,34 @@ window.makeFieldGuide=function({map,busy,arrive,prime,stopAudio}){
     map.frameTrip(from,to)
     run()
   }
+  function stepRoute(route,n){
+    const segment=route.legs[n]
+    if(!segment)return
+    begin('sim',n===0,route)
+    stage=n
+    target=segment.index
+    leg={segment,elapsed:0}
+    centerOnFix=false
+    if(route!==trails.current)trails.display(route)
+    map.frameTrip(segment.path[0],segment.path.at(-1),segment.path)
+    run()
+  }
   function applySettings(restart){
+    const route=shinpuTrails.get(courseSelect.value)
+    accuracy=draft
+    if(route){
+      autoWalk=chain.checked
+      if(route!==course||restart)return stepRoute(route,0)
+      begin('sim',false,route)
+      run()
+      return
+    }
+    if(course)trails.display(null)
     const index=+select.value
     const previousOffset=offset
     offset=+offsetSelect.value===30?30:10
     autoWalk=chain.checked&&index>=0&&offset===10
-    accuracy=draft
-    if(mode==='sim'&&!picking&&target===index&&(index<0||(!restart&&offset===previousOffset))){
+    if(mode==='sim'&&!course&&!picking&&target===index&&(index<0||(!restart&&offset===previousOffset))){
       begin('sim')
       if(restart)detector.reset()
       if(fix)simulated(fix,Date.now())
@@ -273,6 +320,15 @@ window.makeFieldGuide=function({map,busy,arrive,prime,stopAudio}){
     }else travel(index,restart)
   }
   function nextStop(){
+    if(course){
+      if(leg){
+        leg.elapsed=leg.segment.duration
+        paused=false
+        configure()
+        return tick()
+      }
+      return stepRoute(course,stage+1)
+    }
     const current=target<0&&fix?order.reduce((i,j)=>distance(fix,at(i))<distance(fix,at(j))?i:j):target
     const next=order[(order.indexOf(current)+1)%order.length]
     travel(next)
@@ -344,7 +400,7 @@ window.makeFieldGuide=function({map,busy,arrive,prime,stopAudio}){
   pause.onclick=()=>{
     if(!paused)suspend()
     else if(mode==='live')live()
-    else{begin('sim');run()}
+    else{begin('sim',false,course);run()}
   }
   el('walk-end').onclick=stop
   document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend()})
@@ -352,6 +408,7 @@ window.makeFieldGuide=function({map,busy,arrive,prime,stopAudio}){
   if(simulation){
     for(const b of precision)b.onclick=()=>chooseAccuracy(+b.dataset.accuracy)
     offsetSelect.onchange=select.onchange=labelStart
+    courseSelect.onchange=()=>{chain.checked=!!courseSelect.value;labelStart()}
     el('walk-start').onclick=()=>applySettings(false)
     el('walk-restart').onclick=()=>applySettings(true)
     el('walk-next').onclick=nextStop
@@ -364,6 +421,7 @@ window.makeFieldGuide=function({map,busy,arrive,prime,stopAudio}){
   }
   return {
     stop,
+    showTrail(id){trails.display(shinpuTrails.get(id),true)},
     mark(index){if(mode)detector.mark(index)},
     reset(){detector.reset()}
   }

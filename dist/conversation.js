@@ -151,7 +151,9 @@ window.makeConversation=function({guide,phrases}){
     13:['南の入口に近い、台形の区画が東三の丸です。','隣の西三の丸と一緒に、真上から見てみましょうか？','3.look',
        '西側はほぼ同じ幅で続きます。東側は南の端が約40メートル、北の端が約80メートル。北ほど広いんです。','compare'],
     14:['山のふもとを帯のように囲む平地が、帯郭です。','北のほうに、堀へ突き出した場所が二つ見えますか？','8.intro',
-       '東出構と西出構です。城を守るためか、水をせき止めるためか、何に使ったかはまだ謎なんです。','both']
+       '東出構と西出構です。城を守るためか、水をせき止めるためか、何に使ったかはまだ謎なんです。','both'],
+    15:['このすり鉢のようなくぼみは、井戸の跡と考えられています。','ここにどうやって水を集めたか、聞いてみますか？','15.why',
+       '雨水のほかに、山の斜面からしみ出す水も、このくぼみにためたと考えられています。','story']
   }
   const introduced=new Set()
   let gap=3,quiet=false
@@ -482,6 +484,19 @@ window.makeConversation=function({guide,phrases}){
     if(info){
       guide.clearChoices()
       return {reply:reply(info,picks().slice(0,2))}
+    }
+    // Requests to view a course do not grant permission to use geolocation.
+    // Check access questions above before matching a course name.
+    const walk=original.match(/^(?:新府城(?:跡)?の|地図で|地図に)?(散策路|さんさくろ|散歩こーす|散策こーす|城内一周|一周こーす|(?:本丸への?)?近道|ちかみち)(?:を|は|が|って|の)?(?:見せて|見たい|表示して|教えて|どのくらい|どれくらい|何きろ|距離|ある|ありますか|出して)?(?:ください|ですか|なの)?$/)
+    if(walk){
+      guide.clearChoices()
+      const short=/近道|ちかみち/.test(walk[1])
+      const text=short?'西出構付近から、乾門と井戸跡を経て本丸へ。地図上では片道およそ700メートルです。':
+        '西出構の近くから、帯郭を回って本丸へ。井戸跡を通って戻ると、地図上でおよそ2.5キロです。'
+      const buttons=short?['城内一周を見せて','井戸跡は何番？','乾門を見たい']:['本丸への近道は？','帯郭って何？','丸馬出を見たい']
+      const r=reply(text+'現地の通行状況は未確認です。',buttons)
+      r.trail=short?'short':'loop'
+      return {reply:r}
     }
     const request=guide.pinRequest(text,kana)
     if(request){

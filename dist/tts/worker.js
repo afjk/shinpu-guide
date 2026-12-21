@@ -1,4 +1,4 @@
-import { initialize, splitText, render } from './core.js'
+import { initialize, splitText, render } from './core.js?v=22'
 import { finished, sentences } from './lib/js/frontend.js'
 
 let current=null

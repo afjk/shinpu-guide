@@ -8,7 +8,7 @@
   const find = pattern => points.findIndex(p => pattern.test(p.name));
   const ids = {
     hon: find(/本丸/), ni: find(/二[のノ]?丸/), san: find(/^西?三[のノ]?丸/),
-    sanEast: find(/^東三[のノ]?丸/), belt: find(/^帯/),
+    sanEast: find(/^東三[のノ]?丸/), belt: find(/^帯/), well: find(/^井戸/),
     ote: find(/大手/), uma: find(/馬出/), moon: find(/三日月/), rear: find(/搦手.*[郭曲輪]/),
     east: find(/東出/), west: find(/西出/), gate: find(/乾門/), shrine: find(/藤武/), cliff: find(/七里岩/)
   };
@@ -19,9 +19,10 @@
   function describe(i, short, neighbors, ...aliases) {
     if (i >= 0) meta.set(i, {short, neighbors:neighbors.filter(j=>j>=0 && i!==j),aliases});
   }
-  const {hon,ni,san,sanEast,belt,ote,uma,moon,rear,east,west,gate,shrine,cliff} = ids;
+  const {hon,ni,san,sanEast,belt,well,ote,uma,moon,rear,east,west,gate,shrine,cliff} = ids;
   describe(hon,'丘のいちばん上にある、城の中心です。',[ni,san,shrine],'ほんまる','本まる');
-  describe(ni,'本丸の西側に広がる区画です。',[hon,cliff,san],'二ノ丸','二丸','2の丸','にのまる');
+  describe(ni,'本丸の西側に広がる区画です。',[hon,cliff,san,well],'二ノ丸','二丸','2の丸','にのまる');
+  describe(well,'水をためたと考えられる、すり鉢状のくぼみです。',[ni,gate],'すり鉢状のくぼみ','すり鉢状の窪地');
   const thirdNames = ['三の丸','三ノ丸','三之丸','三丸','3の丸','3ノ丸','さんのまる','三の丸跡'];
   const sideNames = (kanji,kana) => thirdNames.flatMap(word=>[kanji+word,kana+word,kanji+'の'+word,kanji+'側の'+word]);
   describe(san,sanEast>=0?'本丸の南にある三の丸のうち、土の壁から西側の区画です。':'本丸の南側で、東と西に分かれた区画です。',
@@ -34,11 +35,11 @@
   describe(rear,'城の裏口のそばにある、東西に細長い区画です。',[gate,west,cliff],'搦手郭','からめてのくるわ','搦め手の郭');
   describe(east,'北の堀に突き出した二つのうち、東側の土の張り出しです。',[west,moon,rear],'東の出構','東でがまえ','東出構え');
   describe(west,'北の堀に突き出した二つのうち、西側の土の張り出しです。',[east,rear,gate],'西の出構','西でがまえ','西出構え');
-  describe(gate,'城の北西、崖と堀の間にある裏口です。',[rear,ote,cliff],'搦手門','搦め手門','からめてもん','いぬいもん','裏門');
+  describe(gate,'城の北西、崖と堀の間にある裏口です。',[rear,ote,cliff,well],'搦手門','搦め手門','からめてもん','いぬいもん','裏門');
   describe(cliff,'新府城が建つ台地で、西側は切り立った崖です。',[gate,ni,hon],'7里岩','しちりいわ');
   const short = i => meta.get(i)?.short || points[i].intro.split('。')[0]+'。';
   const label = i => points[i].name;
-  const route = [hon,ni,san,sanEast,ote,uma,moon,gate,rear,west,east,belt,cliff,shrine].filter(i=>i>=0);
+  const route = [hon,ni,san,sanEast,ote,uma,moon,gate,well,rear,west,east,belt,cliff,shrine].filter(i=>i>=0);
   const aliases = points.flatMap((p,i) => [...new Set([p.name,p.kana,...(p.aliases || []),...(meta.get(i)?.aliases || [])]
     .map(normalize).filter(s => s.length >= 2))].map(word=>({word,i}))).sort((a,b)=>b.word.length-a.word.length);
   function mentions(q) {
@@ -149,6 +150,7 @@
     [san,['どのくらい広い？','何で区切ったの？']],
     [sanEast,['どんな溝がある？','溝は何のため？']],
     [belt,['幅はどのくらい？','どう守ったの？']],
+    [well,['底まで掘れたの？','どうやって水を集めたの？']],
     [ote,['桝形って何？','なぜ堀があるの？']],
     [uma,['どんな景色が見える？','なぜ丸いの？']],
     [moon,['どれくらい深い？','なぜこの形？']],
@@ -247,7 +249,7 @@
       [label(other)+'を見たい',label(other)+'と比べて','もう一度']);
   }
   function ask(text) {
-    const q=normalize(text);
+    const q=normalize(text).replace(/^いど(?=は|の|を|って|が|で|に|$)/,'井戸');
     if (choices.length) {
       const alternatives=choices;
       choices=[];
@@ -269,6 +271,22 @@
       if (/^(うん|はい)/.test(q) && suggestions[0]?.endsWith('を見たい')) return ask(suggestions[0]);
       return say(/^(すごい|おもしろい|面白い)/.test(q)?'面白いですよね。':'ええ。少し眺めてみましょう。');
     }
+    const names=mentions(q);
+    if (names.length===1 && /(?:何番|なんばん)(?:のぴん)?(?:ですか|かな|だっけ|なの)?$/.test(q)) {
+      move(names[0]);
+      return say(label(index)+'は'+(index+1)+'番です。','number');
+    }
+    const hereAtWell=names.length===1 ? names[0]===well : !names.length&&index===well&&!/勝頼|武田|家康|信玄|新府城|築城|この城|お城/.test(q);
+    if (hereAtWell && !/高低差|標高|海抜|比べ|比較|違い/.test(q)) {
+      // Measured diameter and excavation depth describe different things.
+      if (/飲|水質|水量|りっとる|水深|水が残|水.*(?:今|現在|どれくらい|どのくらい|どれだけ)|(?:今|現在).*(?:水|汲|使)|誰が|だれが|いつ|何年|何人|何日|何個|何か所/.test(q)) return unknown();
+      let key;
+      if (/どこから見|どこで見|直径|大きさ|大きい|広さ|広い|幅|縁を|土塁で|周りを/.test(q)) key='look';
+      else if (/掘っ|掘れ|発掘|深さ|深い|底ま|底は|底に|どこまで掘|何めーとる|何m/.test(q)) key='detail';
+      else if (/雨水|わき水|湧き水|水源|水を|水は|水が|水の集|水の由来|何に使|何のため|役割|用途/.test(q)) key='why';
+      else if (/どこにある|どんな形|どんな場所|どこにあった|すり鉢|井戸(?:跡)?(?:があった|は今もある|はどこ|って今はどこ|について|がある)/.test(q)) key='intro';
+      if (key) {move(well);return card(key);}
+    }
     // Decline questions beyond the guide before broad person, size or date rules.
     if (/生まれ|生誕|甲府城|松本城|大阪城|江戸城|姫路城|木材|材質|樹種|魚|御朱印|ご朱印|何人|兵力|人数|費用|工費|いくら|年収|食事|ご飯|らんち|こんびに|飲食|宿泊|お祭り|くらいみんぐ|売店|駐輪|べびーかー|ぺっと|犬の散歩|登山|車椅子|車いす|駅へ|来週の/.test(q)
         || /工期|工事期間|完成まで|門の高さ|門はど[のれ]くらい高/.test(q)
@@ -279,7 +297,6 @@
         || (/家康|北条|徳川|信玄|真田|信長/.test(q) && /何日|何か月|何年間|滞在|期間/.test(q))) return unknown();
     if (/史跡/.test(q) && /何年|いつ|指定日/.test(q)) return say('新府城跡は1973年に国の史跡に指定されました。','castle.present',history.look.slice(1));
     if (/虎口/.test(q) && /読|よみ|よむ/.test(q)) return general('gate');
-    const names=mentions(q);
     const inThird=sanEast>=0 && [san,sanEast].includes(index);
     const pair=inThird ? [san,sanEast] : [west,east].includes(index) ? [west,east] : null;
     if (pair && !names.length) {
@@ -437,7 +454,8 @@
     [moon,['堀の深さ','堀が曲がる理由']],[rear,['郭の広さ','周囲の守り']],
     [east,['東出構の大きさ','東出構の役割']],[west,['西出構の大きさ','西出構の役割']],
     [gate,['門の発掘','乾の意味']],[shrine,['神社の始まり','神社の名の由来']],
-    [cliff,['台地の上の地形','台地の成り立ち']],[belt,['帯郭の幅','帯郭の役割']]
+    [cliff,['台地の上の地形','台地の成り立ち']],[belt,['帯郭の幅','帯郭の役割']],
+    [well,['発掘した深さ','水を集める仕組み']]
   ]);
   function subject(doc) {
     if(!doc.loc) return castleSubjects[doc.key];

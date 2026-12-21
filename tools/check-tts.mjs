@@ -20,7 +20,7 @@ if(!isMainThread){
 }else{
   globalThis.window=globalThis
   await import('../dist/points.js')
-  assert.equal(points.length,14)
+  assert.equal(points.length,15)
   const start=performance.now()
   const worker=new Worker(new URL(import.meta.url))
   const messages=on(worker,'message',{signal:AbortSignal.timeout(90000)})
@@ -83,8 +83,8 @@ if(!isMainThread){
       console.log(point.name,Math.round(first),'ms to first PCM,',(duration/ms).toFixed(1)+'x')
     }
     timings.sort((a,b)=>a-b)
-    console.log('14 introductions, first PCM (ms) min/median/max',
-      ...[timings[0],(timings[6]+timings[7])/2,timings.at(-1)].map(Math.round),
+    console.log('15 introductions, first PCM (ms) min/median/max',
+      ...[timings[0],timings[Math.floor(timings.length/2)],timings.at(-1)].map(Math.round),
       'overall RTFx',(total/elapsed).toFixed(1))
     const profiles=new Set()
     for(const voice of ['mio','yamato'])for(const tone of ['standard','soft','clear']){

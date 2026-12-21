@@ -54,7 +54,7 @@ window.makeVisit=function(){
     '8.why':[14,7], '13.detail':[3,10], '0.end':[11,10], '0.when':[11,12],
     '0.who':[1,11], '0.duration':[11,1], '0.why':[12,1], '0.excavation':[10,1,3]
   }
-  const near={1:[2,11,12],2:[1,12],3:[13,4],4:[5,6,10],5:[6,4],6:[5,4],7:[10,9],8:[9,14],9:[8,7],10:[7,4],11:[1,12],12:[2,1],13:[3,4],14:[8,9]}
+  const near={1:[2,11,12],2:[1,12,15],3:[13,4],4:[5,6,10],5:[6,4],6:[5,4],7:[10,9],8:[9,14],9:[8,7],10:[7,4,15],11:[1,12],12:[2,1],13:[3,4],14:[8,9],15:[2,10]}
   function next(pin,key,skip=0){
     const current=pin||lastPin
     const order=[...new Set([...(links[key]||[]),...(near[current]||[])])]
@@ -88,7 +88,8 @@ window.makeVisit=function(){
     '1.detail':['0.excavation','1.why'],'10.detail':['0.excavation','1.detail'],
     '5.detail':['12.intro','0.look'],'4.why':['4.detail','4.look'],'1.why':['2.why','12.why'],'4.detail':['4.why','4.look'],'5.why':['5.detail','5.look'],
     '6.intro':['6.detail','6.why'],'6.detail':['6.why','6.intro'],'11.detail':['11.why','11.intro'],
-    '12.why':['12.detail','12.intro'],'13.detail':['13.why','13.look']
+    '12.why':['12.detail','12.intro'],'13.detail':['13.why','13.look'],
+    '15.intro':['15.look','15.detail'],'15.detail':['15.why','15.look'],'15.why':['15.detail','15.look']
   }
   function questions(pin,key){
     const here=pin?['detail','why','look','intro'].map(k=>pin+'.'+k):[]

@@ -34,7 +34,7 @@ if(!isMainThread){
   }
   const initial=fresh()
   const names=initial.points.map(p=>p.name),docs=initial.guide.documents
-  assert.equal(docs.length,19+14*4)
+  assert.equal(docs.length,19+15*4)
   assert.equal(new Set(docs.map(d=>d.loc+'.'+d.key)).size,docs.length)
   // Exercise voice responses and cancellation independently of model ranking.
   const local=docs.findIndex(d=>d.loc===1 && d.key==='why')
@@ -88,7 +88,7 @@ if(!isMainThread){
       searchWrong:0,clarifyIncludesTarget:0,clarifyMissesTarget:0,unanswered:0,
       outside:0,outsideRejected:0,outsideClarified:0,outsideRule:0,outsideSearch:0}
     for(const [loc,key,text] of samples){
-      // The designation date is covered by an existing rule outside the 75 indexed cards.
+      // The designation date is covered by an existing rule outside the indexed cards.
       if(key==='present'){
         assert.match(fresh(loc).guide.plan(text).reply.text,/1973年に国の史跡/)
         result.special++
@@ -146,6 +146,10 @@ if(!isMainThread){
   try{
     await send({type:'init',names,docs},'ready')
     console.log('Local search ready (ms)',Math.round(performance.now()-start))
+    for(const doc of docs.filter(d=>d.loc===15)){
+      const hits=await query(15,doc.title)
+      assert(hits.some(h=>docs[h.id]===doc),'Missing well card '+doc.key)
+    }
     const baseline=await evaluate('search-questions')
     const extra=await evaluate('search-extra')
     const freshSet=await evaluate('search-fresh')

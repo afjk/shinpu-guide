@@ -20,7 +20,7 @@ for(const [id,placeId] of [['castle','ChIJ3eCXcpMMHGAReIvxAmZS9NQ'],['parking','
   assert(!url.searchParams.has('origin'))
   assert.match(tag,/rel="noopener noreferrer"/)
 }
-const scripts=['points','terrain','geo','arrival','field'].map(name=>
+const scripts=['points','terrain','geo','arrival','trails','field'].map(name=>
   new Script(read(name+'.js'),{filename:name+'.js'}))
 
 class Element extends EventTarget{
@@ -95,7 +95,8 @@ function visit(search='',onLine=true){
   const map={
     setLocation(point){ui.dot=point},
     pickLocation(handler){ui.pick=handler},
-    frameTrip(){},centerLocation(){}
+    setTrail(path){ui.trail=path},
+    frameTrip(a,b,via){ui.via=via},centerLocation(){}
   }
   const env=createContext({
     document,addEventListener:events.addEventListener.bind(events),
@@ -111,6 +112,7 @@ function visit(search='',onLine=true){
   })
   env.window=env
   for(const script of scripts)script.runInContext(env)
+  ui.courses=env.shinpuTrails
   ui.guide=env.makeFieldGuide({
     map,busy:()=>ui.busy,prime(){ui.primes++},stopAudio(){},
     arrive(index){assert(!ui.busy,'Interrupted audio');ui.visits.push(index)}
@@ -139,7 +141,7 @@ function visit(search='',onLine=true){
 function nearby(v){
   assert(!v.el('walk-choices').hidden)
   const buttons=v.el('walk-options').children
-  assert.equal(buttons.length,14)
+  assert.equal(buttons.length,15)
   assert.deepEqual(buttons.flatMap((b,i)=>b.hidden?[]:[i+1]),[5,6])
   return buttons
 }
@@ -223,7 +225,7 @@ for(const query of ['', '?pin=6&offset=30', '?gps=1', '?gps=simulate', '?mode=si
 }
 
 // No 30 m stop should land in a different feature's auto-guide area.
-for(let pin=1;pin<=14;pin++){
+for(let pin=1;pin<=15;pin++){
   const v=visit('?gps=sim&offset=30&pin='+pin)
   v.click('start')
   v.advance(12000)
@@ -307,12 +309,12 @@ for(let pin=1;pin<=14;pin++){
   assert.equal(v.reads,0)
 }
 
-// A shared simulation link opens configuration only. Walk all 14 stops in
+// A shared simulation link opens configuration only. Walk all 15 stops in
 // compressed time, holding departure while the previous guide is speaking.
 {
   const v=visit('?gps=sim')
   assert.equal(v.timers.size,0)
-  assert.equal(v.el('walk-stop').children.length,14)
+  assert.equal(v.el('walk-stop').children.length,15)
   v.el('walk-auto').checked=true
   v.click('start')
   v.advance(10000)
@@ -328,7 +330,7 @@ for(let pin=1;pin<=14;pin++){
     v.advance(1000)
     if(v.visits.length>before)assert.equal(v.distance(v.visits.at(-1)),10)
   }
-  assert.deepEqual([...v.visits].sort((a,b)=>a-b),Array.from({length:14},(_,i)=>i))
+  assert.deepEqual([...v.visits].sort((a,b)=>a-b),Array.from({length:15},(_,i)=>i))
   assert.equal(v.reads,0)
   v.click('end')
 }
@@ -559,4 +561,83 @@ for(const farAway of [false,true]){
   assert.deepEqual(v.visits,[1])
   v.click('end')
 }
-console.log('GPS field guide OK: opt-in trial, 10/30 m stops, nearby choices, dwell, speech, off-site map, directions, live retry and cleanup')
+// A route link only turns on the drawing. It must never enable the simulator,
+// request a location or start voice playback without a separate action.
+{
+  const v=visit('?route=loop')
+  assert.equal(v.trail,v.courses.loop.path)
+  v.click('dismiss')
+  v.el('trail-open').click()
+  v.el('trail-short').click()
+  assert.equal(v.trail,v.courses.short.path)
+  v.el('trail-clear').click()
+  assert(!v.trail)
+  assert.equal(v.reads,0)
+  assert.equal(v.primes,0)
+  assert.deepEqual(v.visits,[])
+}
+for(const [name,stops] of [['loop',[9,10,7,14,8,5,4,13,3,1,2,15]],['short',[9,10,7,15,2,1]]]){
+  const v=visit('?gps=sim&route='+name)
+  const course=v.courses[name]
+  assert.equal(v.el('walk-course').value,name)
+  assert(v.el('walk-auto').checked&&v.el('walk-pin-fields').hidden)
+  assert.equal(v.trail,course.path)
+  v.click('start')
+  v.advance(750)
+  const first={...v.dot}
+  v.click('pause')
+  v.advance(15000)
+  assert.deepEqual({...v.dot},first)
+  v.click('pause')
+  v.busy=true
+  v.advance(18000)
+  assert.deepEqual(v.visits,[])
+  v.busy=false
+  v.advance(5500)
+  assert.deepEqual(v.visits,[8])
+  const active=v.via
+  v.advance(2500)
+  assert(active.length>10,'follow the curve to the gate')
+  const toGate=course.legs[1]
+  const expected=toGate.sample(2500/toGate.duration)
+  assert(Math.hypot(v.dot.x-expected.x,v.dot.north-expected.north)<.01)
+  v.advance(320000)
+  assert.deepEqual(v.visits.map(i=>i+1),stops)
+  assert(v.el('walk-next').disabled)
+  assert.equal(v.dot.x,course.path.at(-1).x)
+  assert.equal(v.dot.north,course.path.at(-1).north)
+  v.click('settings')
+  v.click('restart')
+  v.advance(9000)
+  assert.equal(v.visits.at(-1),8)
+  v.click('settings')
+  v.select('course','')
+  v.select('stop',14)
+  v.click('start')
+  v.advance(9500)
+  assert.equal(v.visits.at(-1),14)
+  assert.equal(v.distance(14),10)
+  v.click('end')
+  assert.equal(v.reads,0)
+  assert.equal(v.timers.size,0)
+}
+{
+  const v=visit()
+  v.click('live')
+  const watch=v.watches[0]
+  watch.ok(v.position(496,532.5))
+  v.advance(5500)
+  assert.deepEqual(v.visits,[7])
+  watch.ok(v.position(246,415))
+  v.advance(5500)
+  assert.deepEqual(v.visits,[7,14])
+  watch.ok(v.position(570,95))
+  v.advance(5500)
+  assert.deepEqual(v.visits,[7,14,4])
+  assert(!v.el('walk-options').children[5].hidden,'hear about the moat from the bank')
+  watch.ok(v.fix(5))
+  v.advance(5500)
+  assert.deepEqual(v.visits,[7,14,4])
+  v.click('end')
+}
+console.log('GPS field guide OK: both routes, opt-in trial, 10/30 m stops, nearby choices, dwell, speech, off-site map, directions, live retry and cleanup')

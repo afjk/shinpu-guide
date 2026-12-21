@@ -1,7 +1,7 @@
 // Run from the project root. Exercise the real map and height field, stubbing only browser APIs.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path')
 global.window=global
-for(const file of ['points','guide-views','terrain'])require(path.resolve('dist',file+'.js'))
+for(const file of ['points','guide-views','terrain','trails'])require(path.resolve('dist',file+'.js'))
 const W=393,H=360,els={},frames=new Map(),selected=[]
 let frame=0,view,grid,section,reduced=true
 function node(){
@@ -76,7 +76,7 @@ function checkProjection(){
 }
 setImmediate(()=>{
  flush()
- assert.equal(pins.length,14);assert.equal(grid.length,801*601)
+ assert.equal(pins.length,15);assert.equal(grid.length,801*601)
  pins.forEach((pin,i)=>assert.equal(pin.innerHTML,'<b>'+(i+1)+'</b><span>'+points[i].name+'</span>'))
  const start=view.yaw
  checkProjection();checkNumbers()
@@ -161,7 +161,7 @@ setImmediate(()=>{
  assert.deepEqual(picked[1],{x:574,north:69})
  choose();tap([1,1]);assert.equal(picked[2],null)
  choose();map.pickLocation(null);tap(badge(5))
- assert.equal(picked.length,3);assert.equal(selected.length,15)
+ assert.equal(picked.length,3);assert.equal(selected.length,16)
  for(let i=0;i<anchors.length;i++)for(let j=0;j<anchors.length;j++){
    map.frameTrip(place(i),place(j));flush()
    for(const k of [i,j]){
@@ -225,7 +225,30 @@ setImmediate(()=>{
    assert.equal(map.present(gate,true,sound,true),undefined);flush();assert(hasLine())
  }
  map.present(gate,true,true,false);flush();assert(!hasLine())
+ for(const route of [shinpuTrails.loop,shinpuTrails.short]){
+   map.setTrail(route.path,true);flush()
+   assert.equal(get('trail-layer').getAttribute('hidden'),undefined)
+   const line=get('trail-path').getAttribute('d')
+   assert(!line.includes('NaN')&&line.split('L').length>300)
+   for(const xy of line.slice(1).split('L')){
+     const [x,y]=xy.split(' ').map(Number)
+     assert(x>=0&&x<=W&&y>=0&&y<=H,'trail outside map')
+   }
+   for(const seg of route.legs){
+     map.frameTrip(seg.path[0],seg.path.at(-1),seg.path);flush()
+     for(let k=0;k<=24;k++){
+       map.setLocation({...seg.sample(k/24),accuracy:5});flush()
+       assert(!marker.hidden,'simulated location clipped')
+     }
+   }
+   map.present(opening(5),true,false,true);flush()
+   assert(hasLine()&&get('trail-layer').getAttribute('hidden')===undefined)
+   assert.notEqual(get('trail-path').getAttribute('d'),line)
+   map.setTrail();flush()
+   assert.equal(get('trail-layer').getAttribute('hidden'),'')
+   assert(hasLine())
+ }
  console.log('Guided views, projection, live and reduced-motion cues, input override and elevation sections OK')
- console.log('Location marker, accuracy, rotating with 14 pins, trip framing, terrain picking and cancellation OK')
- console.log('393×360, 14 visible numbers and tap targets, 360° projection, drag, pinch, visibility, taps, close pairs, comparison and keyboard OK')
+ console.log('Location marker, accuracy, rotating with 15 pins, trip framing, terrain picking and cancellation OK')
+ console.log('393×360, 15 visible numbers and tap targets, 360° projection, drag, pinch, visibility, taps, close pairs, comparison and keyboard OK')
 })

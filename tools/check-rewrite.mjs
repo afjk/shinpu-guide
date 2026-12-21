@@ -28,9 +28,9 @@ for(const name of ['points','dialogue','qwen/phrases','rewrite']){
   vm.runInContext(readFileSync(new URL('../dist/'+name+'.js',import.meta.url),'utf8'),box)
 }
 const docs=box.guide.documents,phrases=box.shinpuPhrases
-assert.equal(docs.length,75)
-assert.equal(Object.keys(phrases).length,75)
-assert.equal(new Set(docs.map(d=>d.text)).size,75)
+assert.equal(docs.length,79)
+assert.equal(Object.keys(phrases).length,79)
+assert.equal(new Set(docs.map(d=>d.text)).size,79)
 const requests=[],spoken=[],applied=[],fallbacks=[]
 let opened=0,closed=0,erased=0,enabled=true
 const load=async()=>({
@@ -120,7 +120,7 @@ try{
     close()
   }
   assert.equal(opened,1)
-  console.log('75 cards, '+[...variants.values()].reduce((n,v)=>n+v.size,0)+' wording combinations, opt-in, playback and re-generation OK')
+  console.log(docs.length+' cards, '+[...variants.values()].reduce((n,v)=>n+v.size,0)+' wording combinations, opt-in, playback and re-generation OK')
   setting.checked=true
   assert(!attach(docs[0]).deferred,'pin intro')
   assert(!attach(docs[0],'もう一度').deferred,'replay')

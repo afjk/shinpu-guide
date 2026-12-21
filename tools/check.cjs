@@ -2,7 +2,7 @@
 const fs=require('node:fs'),assert=require('node:assert/strict')
 global.window=global
 for(const name of ['points','terrain','dialogue'])require('../dist/'+name+'.js')
-assert.equal(points.length,14)
+assert.equal(points.length,15)
 assert.equal(points.length,anchors.length)
 for (let k of [1,2]){
  const buf=fs.readFileSync('dist/surface'+k+'.bin')
@@ -33,5 +33,5 @@ for (let k of [1,2]){
  assert.match(guide.ask('東西の違いは？').text,/長方形.*台形/)
  guide.select(5)
  assert.deepEqual(guide.ask('本丸との高低差は？').pair,[5,0])
- console.log((1/k)+' m, 14 pins, 182 comparisons, elevations, follow-ups OK')
+ console.log((1/k)+' m, 15 pins, 210 comparisons, elevations, follow-ups OK')
 }

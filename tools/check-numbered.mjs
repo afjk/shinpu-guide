@@ -36,8 +36,8 @@ function command(n,text,kana='',begin=false){
     assert(r.suggestions.length)
   })
 }
-const kanji='一 二 三 四 五 六 七 八 九 十 十一 十二 十三 十四'.split(' ')
-for(let n=1;n<=14;n++){
+const kanji='一 二 三 四 五 六 七 八 九 十 十一 十二 十三 十四 十五'.split(' ')
+for(let n=1;n<=15;n++){
   command(n,String(n))
   command(n,n+'番！')
   command(n,kanji[n-1]+'番。')
@@ -45,7 +45,7 @@ for(let n=1;n<=14;n++){
 for(const args of [
   [14,'番号14番'],[4,'4番の解説を聞きたい'],[9,'十番を見せて','キュウバンヲミセテ'],
   [10,'十番を見せて','ジュウバンヲミセテ'],[9,'中盤に移動して。','チュウバンニイドウシテ'],
-  [4,'よんばん'],[14,'じゅうよんばん'],[9,'キューバン！','キューバン'],
+  [4,'よんばん'],[14,'じゅうよんばん'],[15,'じゅうごばん'],[15,'１５番を見せて。'],[9,'キューバン！','キューバン'],
   [9,'吸盤','キューバン'],[6,'６番を教えて。'],[10,'十番に移動して。'],
   [8,'八番まで移動して。'],[12,'12番を見せて。'],[14,'14番の場所は？'],
   [2,'二番の説明をお願い。'],[3,'3番に行きたい！'],[5,'ごばんは何？'],
@@ -59,6 +59,17 @@ check('eleven and one do not collide',()=>{
   const {ask}=visit()
   assert.equal(ask('十一番の見どころは？').index,10)
   assert.match(ask('十番の名前の由来は？').text,/北西/)
+})
+check('well diameter and excavation findings are never interchanged',()=>{
+  const {ask}=visit()
+  const well=ask('井戸跡は何番？')
+  assert.equal(well.index,14)
+  assert.match(well.text,/15番/)
+  assert.match(ask('15番の直径は何メートル？').text,/25メートル/)
+  const depth=ask('十五番の深さは？')
+  assert.equal(depth.index,14)
+  assert.match(depth.text,/4メートル.*底.*(?:届|たどり着|見え).*ません/)
+  assert.doesNotMatch(depth.text,/深さは4メートル|25メートル/)
 })
 check('numbered comparisons use terrain elevations when loaded',()=>{
   const {ask,box}=visit()
@@ -118,7 +129,7 @@ check('semantic search follows the requested pin',()=>{
   assert.equal(r.targeted,true)
   assert.match(r.text,/10メートル|十メートル/)
 })
-for(const text of ['15番','一番の見どころは？','一番高いところは？','70日','13分']){
+for(const text of ['16番','一番の見どころは？','一番高いところは？','70日','13分']){
   check('no false move / '+text,()=>{
     const {tour}=visit()
     tour.select(3)
@@ -135,4 +146,4 @@ check('repeat and proper names',()=>{
   assert.match(r.text,/二の丸|本丸の西/)
 })
 assert.deepEqual(failures,[])
-console.log(count+' numbered pin tests OK: 1–14, kana, opening choices, follow-ups, comparison, search, non-commands')
+console.log(count+' numbered pin tests OK: 1–15, kana, opening choices, follow-ups, comparison, search, non-commands')

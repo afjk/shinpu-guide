@@ -12,7 +12,7 @@ function visit(pin=0){
   const box=createContext({})
   box.window=box
   for(const script of scripts)script.runInContext(box)
-  assert.equal(box.points.length,14)
+  assert.equal(box.points.length,15)
   const tour=box.makeConversation({guide:box.guide,phrases:box.shinpuPhrases})
   const first=pin?tour.select(pin-1):null
   function ask(text){
@@ -20,18 +20,26 @@ function visit(pin=0){
     assert(reply,'Unexpected search for '+text)
     assert(reply.text?.trim(),'Missing response for '+text)
     assert.doesNotMatch(reply.text,/undefined|NaN|\[object Object\]/)
-    assert(Number.isInteger(reply.index)&&reply.index>=-1&&reply.index<14)
+    assert(Number.isInteger(reply.index)&&reply.index>=-1&&reply.index<box.points.length)
     return reply
   }
   return {tour,first,ask}
 }
 
 const errors=[]
+{
+  const {ask}=visit(1)
+  assert.equal(ask('散策路を見せて').trail,'loop')
+  assert.equal(ask('本丸への近道は？').trail,'short')
+  assert.equal(ask('もう一度').replay,true)
+  assert.match(ask('井戸跡は何番？').text,/15番/)
+  assert.match(ask('この散策路は通ってもいい？').text,/現地の案内表示/)
+}
 function check(name,fn){
   try{fn()}catch(error){errors.push(name+' — '+error.message)}
 }
 let buttons=0
-for(let pin=1;pin<=14;pin++){
+for(let pin=1;pin<=15;pin++){
   const {first}=visit(pin)
   assert.equal(first.index,pin-1)
   assert(first.text.trim()&&first.suggestions.length>0)
@@ -60,6 +68,17 @@ check('Point out the mound, then explain it',()=>{
 check('A specific question takes precedence over the guide’s prompt',()=>{
   const {ask}=visit(4)
   assert.match(ask('桝形って何？').text,/四角|土の壁/)
+})
+check('Well interpretation, rainwater, location, and unsupported claims',()=>{
+  const {first,ask}=visit(15)
+  assert.match(first.text,/井戸の跡と考え/)
+  assert.match(ask('教えて').text,/雨水.*斜面/)
+  assert.match(ask('いどのあとはどこにある？').text,/乾門.*二の丸|二の丸.*乾門/)
+  assert.match(ask('今も水がある？').text,/確認できません/)
+  assert.match(ask('この水は飲める？').text,/確認できません/)
+  assert.match(ask('誰がこの井戸を掘ったの？').text,/確認できません/)
+  assert.match(ask('井戸の中に降りていい？').text,/現地の案内表示/)
+  assert.match(ask('お城はいつ築かれたの？').text,/1581年/)
 })
 check('Stone dimensions, not enclosure dimensions',()=>{
   const {ask}=visit(1)
@@ -153,4 +172,4 @@ check('Historical gate use and map suggestions are still available',()=>{
   assert.notEqual(ask('地図で見る').index,suggestion.index)
 })
 assert.deepEqual(errors,[])
-console.log('14 pins, '+buttons+' initial choices, pointing, direct questions, references, replay, emotion and reset OK')
+console.log('15 pins, '+buttons+' initial choices, pointing, direct questions, references, replay, emotion and reset OK')

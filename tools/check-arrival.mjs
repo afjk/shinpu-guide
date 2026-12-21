@@ -1,4 +1,4 @@
-// Exercise the public 1–14 pin order with a simulated millisecond clock.
+// Exercise the public 1–15 pin order with a simulated millisecond clock.
 import assert from 'node:assert/strict'
 globalThis.window=globalThis
 await import('../dist/terrain.js')
@@ -9,7 +9,7 @@ const at=(pin,time=0,accuracy=4,dx=0,dy=0)=>{
 }
 const detector=makeArrival(anchors)
 const {update,reset,mark,clear}=detector
-assert.equal(anchors.length,14)
+assert.equal(anchors.length,15)
 for(let pin=1;pin<=anchors.length;pin++){
   const start=10000*pin, fix=at(pin,start)
   for(let ms=0;ms<5000;ms+=250){
@@ -133,4 +133,4 @@ assert.equal(overlap.update(fix(207,200,5000,1),5000).index,0)
 const duplicate=makeArrival(pair,{1:left,2:left})
 assert.equal(duplicate.update(fix(200),0).state,'ambiguous')
 assert.deepEqual(duplicate.nearby(fix(200),0),[0,1])
-console.log('Arrival OK: 14 pins, dwell, freshness, accuracy, close pairs, busy, manual visits, reset, custom zones and nearby pins')
+console.log('Arrival OK: 15 pins, dwell, freshness, accuracy, close pairs, busy, manual visits, reset, custom zones and nearby pins')

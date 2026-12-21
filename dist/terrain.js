@@ -1,8 +1,9 @@
 // Point order matches points.js. Easting, northing in metres in the GLB grid.
 // These are approximate observation targets, not surveyed feature boundaries.
 window.anchors=[
- [410,350],[285,340],[355,210],[555,145],[570,95],[574,69],
- [155,429],[486,565],[332,551],[190,425],[460,370],[206,312],[520,210],[440,495]
+ [410,350],[316,302],[355,210],[555,145],[570,95],[574,69],
+ [155,429],[486,565],[332,551],[128,424],[460,370],[206,312],[520,210],[440,495],
+ [255,396]
 ]
 window.makeMap=function(el,onSelect){
  const canvas=el.querySelector('canvas'),layer=document.getElementById('pins')
@@ -19,6 +20,9 @@ window.makeMap=function(el,onSelect){
  const retry=document.getElementById('retry')
  const line=document.getElementById('terrain-line')
  const strokes=['terrain-edge','terrain-ink'].map(id=>document.getElementById(id))
+ const trailLayer=document.getElementById('trail-layer')
+ const trailPaths=['trail-border','trail-path'].map(id=>document.getElementById(id))
+ let trail=[],surfaceTrail=[]
  let path=[],profile,revisionView=0,pendingFrame=false
  function project(x,y,z){
    x-=view.x;z-=view.z
@@ -77,6 +81,40 @@ window.makeMap=function(el,onSelect){
    for(const stroke of strokes)stroke.setAttribute('d',d)
    line.removeAttribute('hidden')
  }
+ // The walking overlay and the temporary narration trace have separate
+ // lifetimes. Only the elevation samples change when the grid is replaced.
+ function sampleTrail(){
+   surfaceTrail=[]
+   if(!terrain)return
+   for(let i=0;i<trail.length;i++){
+     const a=trail[i-1]||trail[i],b=trail[i]
+     const count=max(1,Math.ceil(hypot(b.x-a.x,b.north-a.north)/2))
+     for(let j=1;j<=count;j++){
+       surfaceTrail.push(ground({x:a.x+(b.x-a.x)*j/count,north:a.north+(b.north-a.north)*j/count}))
+     }
+   }
+ }
+ function drawTrail(){
+   if(!surfaceTrail.length)return
+   const d=surfaceTrail.map(({x,y,z},i)=>{
+     const [u,v]=project(x,y,z)
+     return (i?'L':'M')+u.toFixed(1)+' '+v.toFixed(1)
+   }).join('')
+   for(const p of trailPaths)p.setAttribute('d',d)
+   const p=surfaceTrail[0],[x,y]=project(p.x,p.y,p.z)
+   const origin=document.getElementById('trail-origin')
+   origin.setAttribute('cx',x)
+   origin.setAttribute('cy',y)
+   trailLayer.removeAttribute('hidden')
+ }
+ function setTrail(points=[],fit=false){
+   trail=points
+   trailLayer.setAttribute('hidden','')
+   sampleTrail()
+   measureControls()
+   if(fit&&trail.length)frameTrip(trail[0],trail.at(-1),trail,true)
+   else update()
+ }
  function takeControl(){
    revisionView++
    pendingFrame=false
@@ -107,10 +145,24 @@ window.makeMap=function(el,onSelect){
    marker.style.width=diameter+'px'
    marker.style.height=diameter*sin(view.tilt)+'px'
  }
- function frameTrip(from,to){
+ function frameTrip(from,to,via,overview=false){
    if(!inBounds(from)||!inBounds(to))return
    clearStudy()
-   if(!terrain||!W||!H){pendingTrip=[{...from},{...to}];return}
+   if(!terrain||!W||!H){pendingTrip=[{...from},{...to},via,overview];return}
+   pendingTrip=null
+   // Curved legs and a round trip need bounds over the entire path.
+   if(via?.length){
+     const route=via.map(ground),mid=key=>(min(...route.map(p=>p[key]))+max(...route.map(p=>p[key])))/2
+     const x=mid('x'),h=mid('y'),z=mid('z')
+     const yaw=Math.round(view.yaw/(2*PI))*2*PI,tilt=overview?1.28:1.12
+     const width=2*max(...route.map(p=>Math.abs(p.x-x)))
+     const height=2*max(...route.map(p=>Math.abs(sin(tilt)*(p.z-z)-cos(tilt)*(p.y-h))))
+     const fit=min(max(W*.55,W-146)/max(1,width),max(H*.45,H-136)/max(1,height))
+     const zoom=clamp(fit/min(W/1060,H/930),.45,overview?2.5:4.5)
+     dismiss();preview(-1)
+     move({x,h,z,yaw,tilt,zoom},780)
+     return
+   }
    const a=ground(from),b=ground(to)
    const x=(a.x+b.x)/2,h=(a.y+b.y)/2,z=(a.z+b.z)/2
    const {yaw,tilt}=view
@@ -166,6 +218,7 @@ window.makeMap=function(el,onSelect){
      if(token!==revision)return
      const firstLoad=!terrain
      terrain={grid,img,k,photo,lines}
+     sampleTrail()
      pins.forEach((p,i)=>{
        p.y=grid[-p.z*k*(800*k+1)+p.x*k]
        points[i].elevation=Math.round(p.y+396.5)
@@ -192,6 +245,7 @@ window.makeMap=function(el,onSelect){
    S=min(W/1060,H/930)*view.zoom
    if(!W||!H||!terrain)return
    draw(terrain,view,W,H,S,fast)
+   drawTrail()
    drawLine()
    el.querySelector('#needle').style.transform='rotate('+view.yaw+'rad)'
    renderMarkers()
@@ -220,18 +274,19 @@ window.makeMap=function(el,onSelect){
  let margins=[]
  function measureControls(){
    const viewport=el.getBoundingClientRect()
-   margins=['#north','.layers','#tools','.caption span:first-child'].map(selector=>{
+   margins=['#north','.layers','#tools','.caption span:first-child','#trail-open'].map(selector=>{
      const box=el.querySelector(selector).getBoundingClientRect()
      return box.width?{left:box.left-viewport.left-15,right:box.right-viewport.left+15,
        top:box.top-viewport.top-15,bottom:box.bottom-viewport.top+15}:null
    })
  }
  function contain(p){
-   const [north,layers,tools,credit]=margins
+   const [north,layers,tools,credit,trailSwitch]=margins
    let top=12,right=W-12,bottom=H-12
    if(north)top=max(top,north.bottom-max(0,p.nx-north.right))
    if(layers)top=max(top,layers.bottom-max(0,layers.left-p.nx))
    if(credit)bottom=min(bottom,credit.top+max(0,p.nx-credit.right))
+   if(trailSwitch)bottom=min(bottom,trailSwitch.top+max(0,p.nx-trailSwitch.right))
    p.ny=clamp(p.ny,min(top,H*.4),max(bottom,H*.6))
    if(tools)right=min(right,tools.left+max(0,tools.top-p.ny))
    p.nx=clamp(p.nx,12,right)
@@ -302,6 +357,9 @@ window.makeMap=function(el,onSelect){
      function blocked(lower){
        const cy=p.ny+(lower?36:-36)
        if(cy<18||cy>H-18||cy<78&&p.nx+half>W-240)return true
+       const [, ,tools,,trailSwitch]=margins
+       if(trailSwitch&&cy>=trailSwitch.top&&p.nx-half<trailSwitch.right)return true
+       if(tools&&cy>=tools.top&&p.nx+half>tools.left)return true
        if(dot&&Math.abs(dot.x-p.nx)<half&&Math.abs(dot.y-cy)<26)return true
        return pins.some(q=>q!==p&&!q.btn.hidden&&Math.abs(q.nx-p.nx)<half&&Math.abs(q.ny-cy)<29)
      }
@@ -521,7 +579,7 @@ window.makeMap=function(el,onSelect){
  const zoom=k=>{takeControl();preview(-1);dismiss();view.zoom=clamp(view.zoom*k,.62,14);update(true)}
  scene.onwheel=e=>{e.preventDefault();zoom(exp(-e.deltaY*.0015))}
  function reset(){clearStudy();pendingTrip=null;pins[other]?.btn.classList.remove('below');other=-1;preview(-1);dismiss();move(init())}
- return {focus,present,preview,reset,zoom,setLocation,frameTrip,pickLocation,
+ return {focus,present,preview,reset,zoom,setLocation,frameTrip,pickLocation,setTrail,
    centerLocation(){if(fix)frameTrip(fix,fix)},
    overview(){selected=-1;reset()},
    togglePins(){preview(-1);dismiss();layer.hidden=!layer.hidden},

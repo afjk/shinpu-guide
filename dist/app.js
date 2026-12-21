@@ -187,17 +187,18 @@ function respond(answer,question,speechEnd){
  if((pair||answer.targeted)&&$('pins').hidden)$('labels').click()
  const shouldFocus=!!(answer.targeted||!question||active!==index||wasClosed||view)
  const cue=map.present(answer,shouldFocus,auto,camera.checked)
+ if(answer.trail&&!replay)field.showTrail(answer.trail)
  active=index
  if(question)entry(question,true)
  const e=entry(text),line=document.createElement('div'),button=document.createElement('button')
- line.className='playback';line.innerHTML='<strong>'+(p?.name||'新府城跡')+'の案内</strong>';line.append(button);e.prepend(line)
+ line.className='playback';line.innerHTML='<strong>'+(answer.trail?'散策路':p?.name||'新府城跡')+'の案内</strong>';line.append(button);e.prepend(line)
  button.className='replay'
  const body=e.lastChild,heading=line.querySelector('strong')
  let spoken=text
  currentEntry=button
  button.onclick=()=>{
    // Replaying a past answer must not hijack the current conversation's map.
-   const replayCue=button===currentEntry&&voice?.button!==button&&!$('chat').hidden?
+   const replayCue=!answer.trail&&button===currentEntry&&voice?.button!==button&&!$('chat').hidden?
      map.present({...answer,text:spoken},true,true,camera.checked):null
    speak(spoken,button,undefined,replayCue)
  }
