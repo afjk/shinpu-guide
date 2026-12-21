@@ -3,6 +3,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 global.window=global
 for(const file of ['points','guide-views','terrain','trails'])require(path.resolve('dist',file+'.js'))
 const W=393,H=360,frames=new Map(),selected=[]
+const seasons=['spring','summer','autumn','winter']
 let els,frame=0,view,grid,rendered,section,reduced=true
 function node(){
  const flags=new Set(),attrs={}
@@ -26,10 +27,10 @@ Object.assign(global,{
 function flush(){while(frames.size){const [id,f]=frames.entries().next().value;frames.delete(id);f(performance.now())}}
 const controls={
  '#north':[11,10,48,48],'.layers':[138,11,246,42],'#tools':[346,121,37,207],
- get '#map-options'(){return [9,285,get('season').hidden?98:180,39]},
+ get '#map-options'(){return [9,285,get('season').hidden?98:305,39]},
  get '.caption span:first-child'(){return [8,330,get('osm').hidden?225:270,25]}
 }
-function createMap(search=''){
+function createMap(search='',timestamp=Date.parse('2026-06-01T00:00:00+09:00')){
  global.location=new URL('https://example.test/shinpu-guide/'+search)
  els={}
  rendered=null
@@ -41,12 +42,13 @@ function createMap(search=''){
  }
  for(const id of ['photo','garden','lines','fine'])get(id).setAttribute('aria-pressed','false')
  get('season').hidden=get('osm').hidden=true
- return makeMap({clientWidth:W,clientHeight:H,querySelector:get,getBoundingClientRect:()=>({left:0,top:0})},i=>selected.push(i))
+ const now=Date.now
+ Date.now=()=>timestamp
+ try{
+   return makeMap({clientWidth:W,clientHeight:H,querySelector:get,getBoundingClientRect:()=>({left:0,top:0})},i=>selected.push(i))
+ }finally{Date.now=now}
 }
-const now=Date.now
-Date.now=()=>Date.parse('2026-05-31T15:00:00Z') // June 1 in Japan
 const map=createMap()
-Date.now=now
 const scene=get('scene'),layer=get('pins'),pins=layer.children,menu=get('nearby')
 function pointer(action,[x,y],id=1){
  scene['onpointer'+action]({pointerId:id,pointerType:'touch',button:0,clientX:x+7,clientY:y+54})
@@ -96,11 +98,9 @@ function checkProjection(){
   assert(hypot(px-u,py-v)<.01,'shifted pin '+i)
  })
 }
-setImmediate(async()=>{
- flush()
- assert.equal(pins.length,15);assert.equal(grid.length,801*601)
- pins.forEach((pin,i)=>assert.equal(pin.innerHTML,'<b>'+(i+1)+'</b><span>'+points[i].name+'</span>'))
+function checkRotation(){
  const start=view.yaw
+ last=null
  checkProjection();checkNumbers()
  for(let pass=0;pass<3;pass++){
   pointer('down',[40,130])
@@ -110,6 +110,12 @@ setImmediate(async()=>{
   pointer('up',[40+Math.PI*2/(3*.008),130])
  }
  assert(Math.abs(start-view.yaw-2*Math.PI)<1e-8)
+}
+setImmediate(async()=>{
+ flush()
+ assert.equal(pins.length,15);assert.equal(grid.length,801*601)
+ pins.forEach((pin,i)=>assert.equal(pin.innerHTML,'<b>'+(i+1)+'</b><span>'+points[i].name+'</span>'))
+ checkRotation()
  const [x,y]=pos(2)
  pointer('down',[x,y]);pointer('move',[x+16,y]);pointer('move',[x,y]);pointer('up',[x,y])
  pointer('down',[x,y]);pointer('down',[x+40,y],2);pointer('move',[x+60,y],2)
@@ -277,6 +283,13 @@ setImmediate(async()=>{
 })
 
 async function checkLayers(){
+ // The DOM stub creates any requested ID, so check the real controls as well.
+ const html=fs.readFileSync('dist/index.html','utf8')
+ const group=html.match(/<div\b[^>]*\bid="season"[^>]*>([\s\S]*?)<\/div>/)
+ assert(group,'missing season button group')
+ assert.match(group[0],/^<div\b[^>]*\brole="group"/)
+ assert.match(group[0],/^<div\b[^>]*\bhidden\b/)
+ assert.deepEqual(Array.from(group[1].matchAll(/<button\b[^>]*\bid="season-(\w+)"/g),m=>m[1]),seasons)
  // The browser loads a grid and decodes an image before requesting a new frame.
  async function settle(){await new Promise(resolve=>setImmediate(resolve));flush()}
  function expectLayer(mode,season,lines=false,k=1){
@@ -291,7 +304,9 @@ async function checkLayers(){
    assert.equal(rendered.k,k)
    assert.equal(grid.length,(800*k+1)*(600*k+1))
    if(garden){
-     assert.equal(get('season').value,season)
+     for(const name of seasons){
+       assert.equal(get('season-'+name).getAttribute('aria-pressed'),String(name===season),'season-'+name)
+     }
      assert.deepEqual(rendered.img,{source:'aerial.jpg',samples:grid.length,k,season,contours:lines})
      assert.equal(rendered.art.atlas.season,season)
    }else{
@@ -303,8 +318,7 @@ async function checkLayers(){
  map.focus(5);flush()
  const camera={...view}
  async function switchTo(id,mode,season,lines,k){
-   if(id==='season'){get(id).value=season;get(id).onchange()}
-   else get(id).onclick()
+   get(id).onclick()
    await settle()
    expectLayer(mode,season,lines,k)
    assert.deepEqual(view,camera,'changing layers moved the camera')
@@ -315,14 +329,31 @@ async function checkLayers(){
  expectLayer('relief')
  await switchTo('photo','photo')
  await switchTo('garden','garden','summer')
- for(const season of ['winter','spring','autumn'])await switchTo('season','garden',season)
+ for(const season of ['winter','spring','summer','autumn'])await switchTo('season-'+season,'garden',season)
  await switchTo('lines','garden','autumn',true)
  await switchTo('fine','garden','autumn',true,2)
  await switchTo('photo','photo',null,true,2)
  await switchTo('garden','garden','autumn',true,2)
  await switchTo('garden','relief',null,true,2)
+ await switchTo('garden','garden','autumn',true,2)
+ map.overview();flush();checkRotation()
  createMap('?map=garden&season=spring')
  await settle()
  expectLayer('garden','spring')
- console.log('Garden, seasons, aerial and relief layers, independent contours and grid, preserved focus and direct link OK')
+ createMap('?map=garden&season=invalid')
+ await settle()
+ expectLayer('garden','summer')
+ createMap('?map=invalid&season=winter')
+ await settle()
+ expectLayer('relief')
+ // Verify the last millisecond of the old season and midnight in Japan.
+ for(const [i,month] of ['03','06','09','12'].entries()){
+   const midnight=Date.parse('2026-'+month+'-01T00:00:00+09:00')
+   for(const [when,season] of [[midnight-1,seasons.at(i-1)],[midnight,seasons[i]]]){
+     createMap('?map=garden',when)
+     await settle()
+     expectLayer('garden',season)
+   }
+ }
+ console.log('Garden, seasonal buttons and JST defaults, layer switches, independent contours and grid, preserved focus and direct links OK')
 }

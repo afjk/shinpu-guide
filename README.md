@@ -6,9 +6,9 @@
 
 [新府城跡 立体ガイド](https://afjk.github.io/shinpu-guide/) で地図上の番号を選ぶと案内が始まります。地形はドラッグで回転、ピンチで拡大・縮小できます。案内に続く候補を選ぶか、声や文字で自由に質問してください。音声入力にはマイクの許可が必要です。
 
-## 園内図で四季を見る
+## 絵地図で四季を見る
 
-地図右上の「園内図」で、現在の新府城跡をイラスト風の立体地図に切り替えられます。等高線、1 m・0.5 m の地形格子、散策路も一緒に使えます。季節は画面上で選べるほか、[春](https://afjk.github.io/shinpu-guide/?map=garden&season=spring)・[夏](https://afjk.github.io/shinpu-guide/?map=garden&season=summer)・[秋](https://afjk.github.io/shinpu-guide/?map=garden&season=autumn)・[冬](https://afjk.github.io/shinpu-guide/?map=garden&season=winter)を指定したリンクでも開けます。
+地図右上の「絵地図」で、現在の新府城跡をイラスト風の立体地図に切り替えられます。等高線、1 m・0.5 m の地形格子、散策路も一緒に使えます。初期表示は日本時間の季節（春は3〜5月、夏は6〜8月、秋は9〜11月、冬は12〜2月）に合わせています。地図下の4つのボタンで切り替えられるほか、[春](https://afjk.github.io/shinpu-guide/?map=garden&season=spring)・[夏](https://afjk.github.io/shinpu-guide/?map=garden&season=summer)・[秋](https://afjk.github.io/shinpu-guide/?map=garden&season=autumn)・[冬](https://afjk.github.io/shinpu-guide/?map=garden&season=winter)を指定したリンクでも開けます。
 
 山梨県の点群から作った地形に、道や水面を描き、藤武神社や鳥居を簡略化して配置しています。樹木の密度は航空写真と森林の範囲から推定し、土塁や堀が見えるように調整しました。木の位置・本数・季節の彩りはイメージです。築城当時の復元や現地の経路案内には使えません。
 
@@ -78,11 +78,11 @@ node tools/check.cjs
 
 元のGLBまたはglTFのメッシュ0の高さを、各頂点の座標で並べ直し、リトルエンディアン単精度の格子として保存します。surface1.bin は801×601、surface2.bin は1601×1201。南西端から行内を東向き、行は北向きに記録します。画像は同梱JPEGをそのまま取り出します。表示側で陰影を加えます。WebGL2では操作中に間引き、停止時に選択解像度の全格子を使います。WebGL2を使えない環境では走査線ごとに同じ地形を参照します。
 
-### 園内図の地図データ
+### 絵地図の元データ
 
 道路・石段・建物・森林・水面・土塁などの形状は [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright) の[対象範囲](https://api.openstreetmap.org/api/0.6/map?bbox=138.4203,35.7322,138.4293,35.7377)から抽出し、地形と同じ座標に変換しました。加工したデータ [dist/landmarks.js](dist/landmarks.js) は [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) で提供します。
 
-通常のビルドでは同梱データを使います。更新時のみ Python 3、Shapely 2、Node.js を用意し、`python3 tools/map-extract.py` で再取得します。同じ範囲の保存済み XML を使う場合は `python3 tools/map-extract.py /path/to/map.osm` を実行します。園内図の描画はブラウザ内で行います。
+通常のビルドでは同梱データを使います。更新時のみ Python 3、Shapely 2、Node.js を用意し、`python3 tools/map-extract.py` で再取得します。同じ範囲の保存済み XML を使う場合は `python3 tools/map-extract.py /path/to/map.osm` を実行します。絵地図の描画はブラウザ内で行います。
 
 ## 案内地点
 

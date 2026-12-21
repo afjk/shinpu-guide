@@ -16,11 +16,18 @@ window.makeMap=function(el,onSelect){
  const draw=groundRenderer(canvas)
  let terrain=null,revision=0,settle=0,fast=false,dragging=false,heights={}
  const buttons=['photo','lines','fine','garden'].map(id=>document.getElementById(id))
- const season=document.getElementById('season')
+ const seasonGroup=document.getElementById('season')
  const params=new URLSearchParams(window.location?.search)
+ // Use the date at Shinpu even when the visitor is abroad.
  const month=new Date(Date.now()+9*3600000).getUTCMonth()+1
  const seasons=['winter','spring','summer','autumn']
- season.value=seasons.includes(params.get('season'))?params.get('season'):seasons[Math.floor(month/3)%4]
+ const seasonButtons=seasons.map(name=>document.getElementById('season-'+name))
+ let currentSeason
+ function selectSeason(name){
+   currentSeason=name
+   seasonButtons.forEach((b,i)=>setPressed(b,seasons[i]===name))
+ }
+ selectSeason(seasons.includes(params.get('season'))?params.get('season'):seasons[Math.floor(month/3)%4])
  if(params.get('map')==='garden')setPressed(buttons[3],true)
  let illustrate
  const status=document.getElementById('map-status')
@@ -215,7 +222,7 @@ window.makeMap=function(el,onSelect){
  async function load(){
    const token=++revision
    const [photo,lines,fine,garden]=buttons.map(b=>b.getAttribute('aria-pressed')==='true')
-   const k=fine?2:1,time=season.value
+   const k=fine?2:1,time=currentSeason
    status.textContent=terrain?'表示を切り替えています…':'地形を読み込んでいます…'
    retry.hidden=true
    try{
@@ -230,7 +237,7 @@ window.makeMap=function(el,onSelect){
      if(garden)illustrate??=shinpuDiorama(img)
      const surface=garden?illustrate(grid,k,time,lines):{img}
      terrain={grid,k,photo,lines,garden,time,...surface}
-     season.hidden=document.getElementById('osm').hidden=!garden
+     seasonGroup.hidden=document.getElementById('osm').hidden=!garden
      document.getElementById('pin-note').hidden=garden
      sampleTrail()
      pins.forEach((p,i)=>{
@@ -252,7 +259,7 @@ window.makeMap=function(el,onSelect){
      retry.hidden=false
      if(terrain){
        buttons.forEach((b,i)=>setPressed(b,[terrain.photo,terrain.lines,terrain.k===2,terrain.garden][i]))
-       season.value=terrain.time
+       selectSeason(terrain.time)
      }
    }
  }
@@ -263,7 +270,11 @@ window.makeMap=function(el,onSelect){
    if(b===buttons[3])setPressed(buttons[0],false)
    return load()
  })
- season.onchange=load
+ seasonButtons.forEach((b,i)=>b.onclick=()=>{
+   if(currentSeason===seasons[i])return
+   selectSeason(seasons[i])
+   return load()
+ })
  function render(){
    frame=0
    S=min(W/1060,H/930)*view.zoom
