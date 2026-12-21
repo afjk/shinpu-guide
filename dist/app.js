@@ -22,33 +22,52 @@ document.querySelectorAll('[data-icon]').forEach(e=>e.innerHTML=icon(e.dataset.i
 let active=-1,auto=true,voice=null,lastPlayback=null
 const note=t=>$('note').textContent=t
 const player=$('player'), testButton=$('test-audio')
-const voiceTest='新府城跡へようこそ。気になる場所を選んでください。'
+const english=window.guideLang==='en'
+const castleName=english?'Shinpu Castle':'新府城跡'
+const voiceKey=english?'shinpu.en.voice':'shinpu.voice'
+const toneKey=english?'shinpu.en.speed':'shinpu.tone'
+const voiceTest=english?'Welcome to Shinpu Castle. Pick a stop on the map, or ask me a question.':'新府城跡へようこそ。気になる場所を選んでください。'
 const audioState=()=>({...narration.snapshot(),mic:voiceInput.active,continuous:voiceInput.continuous,auto,hidden:document.hidden})
 const trace=window.makeAudioLog?.(audioState)
-const narration=makeNarration({
+const narration=(english?makeEnglishNarration:makeNarration)({
+ voicesChanged:refreshEnglishVoices,
  player,status:$('engine-status'),continuous:()=>voiceInput.continuous,trace,
  timing(ms,total){
-   $('tts-delay').textContent='再生まで 約'+ms+' ms'
+   $('tts-delay').textContent=english?'Started in '+ms+' ms':'再生まで 約'+ms+' ms'
    if(total!=null){
-     $('reply-delay').textContent='直近の音声質問　話し終わりから約'+(total/1000).toFixed(2)+'秒'
+     $('reply-delay').textContent=english?'Last voice reply in '+(total/1000).toFixed(2)+' s':'直近の音声質問　話し終わりから約'+(total/1000).toFixed(2)+'秒'
      $('reply-delay').hidden=false
    }
  }
 })
 const voiceOptions=[...document.querySelectorAll('[data-voice]')]
 const toneOptions=[...document.querySelectorAll('[data-tone]')]
-const toneHints={
+const toneHints=english?{
+ standard:'Normal reading speed.',soft:'A little slower for easier listening.',clear:'A slightly faster reading speed.'
+}:{
  standard:'もとの声の高さと抑揚です。',
  soft:'少し低めで、穏やかな響きです。',
  clear:'抑揚をつけ、言葉の輪郭を際立たせます。'
 }
-let narrator='yamato',tone='soft',lastAnswer=''
+let narrator=english?'':'yamato',tone=english?'standard':'soft',lastAnswer=''
 try{
- const savedVoice=localStorage.getItem('shinpu.voice')
- const savedTone=localStorage.getItem('shinpu.tone')
- if(voiceOptions.some(b=>b.dataset.voice===savedVoice))narrator=savedVoice
+ const savedVoice=localStorage.getItem(voiceKey)
+ const savedTone=localStorage.getItem(toneKey)
+ if(english?savedVoice:voiceOptions.some(b=>b.dataset.voice===savedVoice))narrator=savedVoice
  if(toneOptions.some(b=>b.dataset.tone===savedTone))tone=savedTone
 }catch{}
+function refreshEnglishVoices(list){
+ const select=$('english-voice')
+ select.hidden=false
+ select.replaceChildren(new Option(list.length?'Device default':'No English voice installed',''))
+ for(const item of list)select.add(new Option(item.name+' ('+item.lang+')',item.voiceURI))
+ select.value=list.some(item=>item.voiceURI===narrator)?narrator:''
+ select.disabled=!list.length
+}
+if(english){
+ refreshEnglishVoices(narration.voices())
+ $('english-voice').onchange=e=>choose(e.target.value,tone)
+}
 const example=()=>$('chat').hidden||!lastAnswer?voiceTest:lastAnswer
 function updateVoice(){
  for(const b of voiceOptions)b.setAttribute('aria-pressed',b.dataset.voice===narrator)
@@ -62,7 +81,8 @@ function picker(open,stopTest=true){
  if(open){
    if(voiceInput.continuous){stopListening();silence()}
    const inChat=!$('chat').hidden&&lastAnswer
-   $('voice-hint').textContent=inChat?'同じ案内を、選んだ声で聞き比べられます。':'話者や声質を選ぶと、あいさつが流れます。'
+   if(english)refreshEnglishVoices(narration.voices())
+   $('voice-hint').textContent=english?(inChat?'Choose a voice or speed to replay the last answer.':'Choose a voice or speed to hear a welcome message.'):inChat?'同じ案内を、選んだ声で聞き比べられます。':'話者や声質を選ぶと、あいさつが流れます。'
  }
 }
 $('choose-voice').onclick=()=>picker($('voice-panel').hidden)
@@ -75,8 +95,8 @@ function choose(speaker,style){
  narrator=speaker
  tone=style
  try{
-   localStorage.setItem('shinpu.voice',narrator)
-   localStorage.setItem('shinpu.tone',tone)
+   localStorage.setItem(voiceKey,narrator)
+   localStorage.setItem(toneKey,tone)
  }catch{}
  updateVoice()
  silence()
@@ -86,10 +106,13 @@ for(const b of voiceOptions)b.onclick=()=>choose(b.dataset.voice,tone)
 for(const b of toneOptions)b.onclick=()=>choose(narrator,b.dataset.tone)
 updateVoice()
 function playback(b,state){
- const label=state==='loading'?'準備中…':state==='playing'?'停止':b===testButton?'音声テスト':(b.dataset.listen||'もう一度聞く')
+ const label=english?(state==='loading'?'Loading…':state==='playing'?'Stop':b===testButton?'Preview':'Replay'):
+   state==='loading'?'準備中…':state==='playing'?'停止':b===testButton?'音声テスト':(b.dataset.listen||'もう一度聞く')
  b.innerHTML=(state?icon('stop'):icon('audio'))+label
 }
-const search=makeSearch({
+// English answers are resolved synchronously by the English card matcher.
+// Do not load Japanese model weights, index or rewriting tools in this mode.
+const search=english?{cancel(){},prepare(){}}:makeSearch({
  docs:guide.documents,names:points.map(p=>p.name),
  report:msg=>{$('search-status').textContent=msg},
  waiting:msg=>{
@@ -98,12 +121,14 @@ const search=makeSearch({
  }
 })
 $('stop-search').onclick=()=>{search.cancel();voiceInput.resume()}
-const rewrite=makeRewriter({
+const rewrite=english?{cancel(){},close(){},attach(){return false}}:makeRewriter({
  docs:guide.documents,names:points.map(p=>p.name),phrases:shinpuPhrases,
  stop:()=>{stopListening();silence()},speak,prime:()=>narration.prime(),auto:()=>auto
 })
-playback($('original-listen'),false)
-playback($('alt-listen'),false)
+if(!english){
+ playback($('original-listen'),false)
+ playback($('alt-listen'),false)
+}
 function silence(){
  rewrite.cancel()
  search.cancel()
@@ -126,7 +151,13 @@ function speak(text,button,speechEnd,cue){
    cue:cue&&((sentence,index)=>{if(voice===item)cue(sentence,index)}),
    done:()=>{if(voice===item){silence();voiceInput.resume()}},
    playing:msg=>{if(voice===item){playback(button,'playing');note(msg)}},
-   error:msg=>{if(voice===item){stopListening();silence();picker(false);note(msg)}},
+   error:msg=>{if(voice===item){
+       if(!english)stopListening()
+       silence()
+       picker(false)
+       note(msg)
+       if(english)voiceInput.resume()
+     }},
    controls:()=>{
      if(voice!==item)return
      stopListening()
@@ -154,13 +185,18 @@ $('close-player').onclick=silence
 $('sound').onclick=()=>{
  auto=!auto;$('sound').setAttribute('aria-pressed',auto)
  trace?.('sound',{auto})
- $('sound').innerHTML=icon(auto?'audio':'mute')+'<span>音声'+(auto?'オン':'オフ')+'</span>'
+ $('sound').innerHTML=icon(auto?'audio':'mute')+'<span>'+(english?(auto?'Sound on':'Sound off'):'音声'+(auto?'オン':'オフ'))+'</span>'
  if(!auto){silence();voiceInput.resume()}
  else if(!voice){
    if(!$('chat').hidden)$('log').lastElementChild.querySelector('.replay')?.click()
  }
 }
-const talk=makeConversation({guide,phrases:shinpuPhrases,currentTrail:()=>field.trailId})
+const currentTrail=()=>field.trailId
+const talk=english?makeEnglishConversation({currentTrail}):makeConversation({guide,phrases:shinpuPhrases,currentTrail})
+if(english){
+ $('start-stay').textContent=shinpuQuestions['0.duration']
+ $('start-moat').textContent=shinpuQuestions['6.intro']
+}
 $('start-stay').onclick=()=>ask(shinpuQuestions['0.duration'])
 $('start-moat').onclick=()=>ask(shinpuQuestions['6.intro'])
 const map=makeMap($('map'),selectPoint)
@@ -172,7 +208,7 @@ camera.onchange=()=>{
 let currentEntry=null
 $('labels').onclick=()=>{ map.togglePins();$('labels').setAttribute('aria-pressed',!$('pins').hidden) }
 $('north').onclick=map.north;$('reset').onclick=map.reset
-$('pan').onclick=()=>{let p=map.pan();$('pan').setAttribute('aria-pressed',p);$('hint').textContent=p?'移動モード　ドラッグで位置を調整':'ドラッグで回転　右ドラッグで移動　ホイールで拡大'}
+$('pan').onclick=()=>{let p=map.pan();$('pan').setAttribute('aria-pressed',p);$('hint').textContent=english?(p?'Pan mode · Drag to move':$('hint').dataset.en):p?'移動モード　ドラッグで位置を調整':'ドラッグで回転　右ドラッグで移動　ホイールで拡大'}
 $('plus').onclick=()=>map.zoom(1.22);$('minus').onclick=()=>map.zoom(1/1.22)
 $('help').onclick=()=>{stopListening();silence();$('info').showModal()}
 $('focus').onclick=()=>active<0?map.reset():map.focus(active)
@@ -186,17 +222,17 @@ points.forEach((p,i)=>{
  b.onpointerleave=b.onblur=()=>map.preview(-1)
  sources.set(p.source,[...(sources.get(p.source)||[]),p.name])
 })
-for(let [url,names] of sources){const a=document.createElement('a');a.textContent=names.join('・')+'の資料';a.target='_blank';a.rel='noopener';a.href=url;$('sources').append(a)}
+for(let [url,names] of sources){const a=document.createElement('a');a.textContent=english?names.join(', ')+' (in Japanese)':names.join('・')+'の資料';a.target='_blank';a.rel='noopener';a.href=url;$('sources').append(a)}
 function entry(text,user){
  const e=document.createElement('div');e.className='entry'+(user?' user':'');e.textContent=text;$('log').append(e);return e
 }
 // A passing landmark is an aside. Keep the previous topic, its follow-up
 // buttons, the selected pin and the camera intact for the next turn.
-function announce({title='現在地',text},question,speechEnd){
+function announce({title=english?'Your location':'現在地',text},question,speechEnd){
  voiceInput.pause();silence()
  if($('chat').hidden){
    $('cover').hidden=true;$('chat').hidden=false
-   $('title').textContent='現地ガイド';$('kana').textContent=''
+   $('title').textContent=english?'On-site guide':'現地ガイド';$('kana').textContent=''
    $('suggest').replaceChildren()
  }
  if(question)entry(question,true)
@@ -221,7 +257,7 @@ function respond(answer,question,speechEnd){
  const wasClosed=$('chat').hidden
  $('cover').hidden=true;$('chat').hidden=false
  const p=points[index]
- $('title').textContent=p?.name||'新府城跡';$('kana').textContent=p?.kana||'しんぷじょうあと'
+ $('title').textContent=p?.name||castleName;$('kana').textContent=p?.kana||(english?'Nirasaki, Yamanashi':'しんぷじょうあと')
  if((pair||answer.targeted)&&$('pins').hidden)$('labels').click()
  const shouldFocus=!!(answer.targeted||!question||active!==index||wasClosed||view)
  const cue=map.present(answer,shouldFocus,auto,camera.checked)
@@ -229,7 +265,10 @@ function respond(answer,question,speechEnd){
  active=index
  if(question)entry(question,true)
  const e=entry(text),line=document.createElement('div'),button=document.createElement('button')
- line.className='playback';line.innerHTML='<strong>'+(answer.trail?'散策路':p?.name||'新府城跡')+'の案内</strong>';line.append(button);e.prepend(line)
+ const label=answer.trail?(english?'Trails':'散策路'):p?.name||castleName
+ const title=document.createElement('strong')
+ title.textContent=english?label:label+'の案内'
+ line.className='playback';line.append(title);line.append(button);e.prepend(line)
  button.className='replay'
  const body=e.lastChild,heading=line.querySelector('strong')
  let spoken=text
@@ -268,12 +307,15 @@ function ask(text,speechEnd,kana){
  if(!text)return
  const here=s=>/^(?:いま|今)?(?:ここ|此処|この場所|現在地|げんざいち|今いる場所|いまいるばしょ)(?:は|わ|って|のこと|について|を)?(?:どこ|何|なに|なん|どんな場所|どんなところ|何の場所|どのへん|教えて|案内して|説明して)?(?:なの|か|ですか|なんですか|かな|ください|なのかな)?$/.test(
    s.normalize('NFKC').replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96)).replace(/[\p{P}\p{Z}\s]/gu,''))
- if(here(text)||(kana&&here(kana))){
+ const atLocation=english?
+   /^(?:where (?:am i|are we)(?: now| right now)?|what(?: is|s) (?:here|nearby|around me|this place)|tell me about (?:here|this place)|my location)$/.test(text.toLowerCase().replace(/[’'?.!,]/g,'').trim().replace(/\s+/g,' ')):
+   here(text)||(kana&&here(kana))
+ if(atLocation){
    const local=field.here()
    if(local){
      if(local.index==null)return announce(local,text,speechEnd)
      const answer=talk.select(local.index)
-     const prefix='今は'+points[local.index].name+'の近くです。'
+     const prefix=english?'You’re near '+points[local.index].name+'. ':'今は'+points[local.index].name+'の近くです。'
      return respond({...answer,text:prefix+answer.text,targeted:true,contextual:true},text,speechEnd)
    }
  }
@@ -288,7 +330,7 @@ $('input').oninput=()=>{
  if(!$('send').disabled)search.prepare()
 }
 $('question').onsubmit=e=>{e.preventDefault();let text=$('input').value;$('input').value='';$('send').disabled=true;$('input').blur();ask(text)}
-const voiceInput=makeVoiceInput({
+const voiceInput=(english?makeEnglishVoiceInput:makeVoiceInput)({
  ask,silence,note,prime:()=>{if(auto)narration.prime()},prepareSearch:search.prepare,trace,
  started(){
    const first=talk.begin()
@@ -310,7 +352,8 @@ const field=makeFieldGuide({
    if(info)return announce(info)
    if(voiceInput.continuous){
      const p=points[index]
-     announce({title:'現地ガイド　'+p.name,text:p.name+'の近くです。'+p.intro.split('。')[0]+'。'})
+     if(english)announce({title:'Nearby · '+p.name,text:'You’re near '+p.name+'. '+p.intro.split(/(?<=[.!?])\s/)[0]})
+     else announce({title:'現地ガイド　'+p.name,text:p.name+'の近くです。'+p.intro.split('。')[0]+'。'})
    }else{selectPoint(index);fieldVoice=voice}
  },
  stopAudio(){
@@ -325,3 +368,13 @@ document.addEventListener('visibilitychange',()=>{
 })
 
 window.addEventListener('pagehide',()=>{trace?.('pagehide',audioState());stopListening();silence();rewrite.close()})
+
+// Opening a shared stop or changing languages never starts audio by itself.
+if(window.guideLang){
+ const stop=Number(new URLSearchParams(location.search).get('stop'))
+ if(Number.isInteger(stop)&&stop>=1&&stop<=points.length){
+   auto=false
+   selectPoint(stop-1)
+   auto=true
+ }
+}

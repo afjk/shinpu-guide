@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>新府城跡｜立体ガイド</title>
+<title data-en="Shinpu Castle Ruins · 3D Guide">新府城跡｜立体ガイド</title>
 <link rel="stylesheet" href="style.css?v=28">
 <link rel="stylesheet" href="location-marker.css?v=28">
 <link rel="stylesheet" href="field.css?v=28">
@@ -10,237 +10,241 @@
 <link rel="stylesheet" href="guide-views.css?v=21">
 <link rel="stylesheet" href="profile.css?v=21">
 <link rel="stylesheet" href="diorama.css?v=26">
+<link rel="stylesheet" href="language.css?v=1">
 </head>
 <body>
 <header>
 <svg class="crest" viewBox="0 0 48 40" aria-hidden="true"><path fill="currentColor" stroke="none" d="M13 9 24 1 35 9 24 17ZM0 19 11 11 22 19 11 27ZM26 19 37 11 48 19 37 27ZM13 29 24 21 35 29 24 37Z"/></svg>
-<h1>新府城跡</h1><span class="strap">立体ガイド</span>
+<h1 data-en="Shinpu Castle">新府城跡</h1><span class="strap" data-en="3D Guide">立体ガイド</span>
+<button id="language" type="button" lang="en" aria-label="Switch to English">English</button>
 <div id="voices">
-<button id="choose-voice" aria-controls="voice-panel" aria-expanded="false">声を選ぶ<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
-<section id="voice-panel" hidden aria-label="ガイドの声">
-<div class="speaker-head"><b>ガイドの声</b><button id="close-voices" aria-label="声の選択を閉じる"><i data-icon="close"></i></button></div>
-<p id="voice-hint">話者や声質を選ぶと、あいさつが流れます。</p>
-<div class="speaker-options" role="group" aria-label="話者">
+<button id="choose-voice" aria-controls="voice-panel" aria-expanded="false" data-en="Voice">声を選ぶ<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+<section id="voice-panel" hidden aria-label="ガイドの声" data-en-aria-label="Guide voice">
+<div class="speaker-head"><b data-en="Guide voice">ガイドの声</b><button id="close-voices" aria-label="声の選択を閉じる" data-en-aria-label="Close voice settings"><i data-icon="close"></i></button></div>
+<p id="voice-hint" data-en="Choose a voice or speed to hear a welcome message.">話者や声質を選ぶと、あいさつが流れます。</p>
+<select id="english-voice" aria-label="English voice on this device" hidden></select>
+<div data-ja-only class="speaker-options" role="group" aria-label="話者">
 <button data-voice="mio" aria-pressed="false"><span>みお</span><small>高めの声</small></button>
 <button data-voice="yamato" aria-pressed="true"><span>やまと</span><small>低めの声</small></button>
 </div>
-<div class="tone-heading" id="tone-heading">声質</div>
+<div class="tone-heading" id="tone-heading" data-en="Reading speed">声質</div>
 <div class="tone-options" role="group" aria-labelledby="tone-heading">
-<button data-tone="standard" aria-pressed="false">標準</button>
-<button data-tone="soft" aria-pressed="true">やわらか</button>
-<button data-tone="clear" aria-pressed="false">くっきり</button>
+<button data-tone="standard" aria-pressed="false" data-en="Normal">標準</button>
+<button data-tone="soft" aria-pressed="true" data-en="Slower">やわらか</button>
+<button data-tone="clear" aria-pressed="false" data-en="Faster">くっきり</button>
 </div>
-<p id="tone-hint" aria-live="polite">少し低めで、穏やかな響きです。</p>
-<button id="test-audio">音声テスト</button>
-<button id="recover-audio">音声を復旧して再生</button>
-<div class="synthesis"><span id="engine-status" role="status">音声合成を準備中…</span><span id="tts-delay"></span></div>
+<p id="tone-hint" aria-live="polite" data-en="Normal reading speed.">少し低めで、穏やかな響きです。</p>
+<button id="test-audio" data-en="Preview">音声テスト</button>
+<button id="recover-audio" data-en="Reset and replay">音声を復旧して再生</button>
+<div class="synthesis"><span id="engine-status" role="status" data-en="Checking for English voices…">音声合成を準備中…</span><span id="tts-delay"></span></div>
 <p id="reply-delay" hidden></p>
 </section>
 </div>
-<button id="sound" aria-pressed="true" aria-label="自動読み上げ"><i data-icon="audio"></i><span>音声オン</span></button>
-<button id="help" aria-label="使い方と資料"><i data-icon="help"></i><span>使い方</span></button>
+<button id="sound" aria-pressed="true" aria-label="自動読み上げ" data-en-aria-label="Automatic narration"><i data-icon="audio"></i><span data-en="Sound on">音声オン</span></button>
+<button id="help" aria-label="使い方と資料" data-en-aria-label="Help and sources"><i data-icon="help"></i><span data-en="Help">使い方</span></button>
 </header>
 <main>
-<section id="map" aria-label="新府城跡の3D地形モデル">
+<section id="map" aria-label="新府城跡の3D地形モデル" data-en-aria-label="3D terrain of Shinpu Castle">
 <div id="scene">
-<canvas aria-label="ドラッグで回転、2本指で移動・拡大"></canvas>
+<canvas aria-label="ドラッグで回転、2本指で移動・拡大" data-en-aria-label="Drag to rotate. Use two fingers to pan or zoom."></canvas>
 <svg id="trail-layer" aria-hidden="true" hidden><path id="trail-border"/><path id="trail-path"/><circle id="trail-origin" r="5"/></svg>
 <svg id="terrain-line" aria-hidden="true" hidden><path id="terrain-edge" pathLength="1"/><path id="terrain-ink" pathLength="1"/></svg>
 <div id="pins"></div>
 </div>
 <div id="map-options">
-<button id="trail-open" aria-haspopup="dialog" aria-controls="trails" aria-label="散策路を選ぶ">
+<button id="trail-open" aria-haspopup="dialog" aria-controls="trails" aria-label="散策路を選ぶ" data-en-aria-label="Choose a trail">
 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="6" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="M8 6h8a3 3 0 0 1 0 6H8a3 3 0 0 0 0 6h8"/></svg>
-<span id="trail-label">散策路</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button>
-<div id="season" role="group" aria-label="絵地図の季節" hidden>
-<button id="season-spring" aria-pressed="false">
+<span id="trail-label" data-en="Trails">散策路</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button>
+<div id="season" role="group" aria-label="絵地図の季節" hidden data-en-aria-label="Season on the illustrated map">
+<button id="season-spring" aria-pressed="false" data-en="Spring">
 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12Q6 6 10 1L12 3 14 1Q18 6 12 12M12 12Q16 4 22 7L21 9 23 10Q20 16 12 12M12 12Q21 13 20 20L17 19 17 22Q10 21 12 12M12 12Q14 21 7 22L7 19 4 20Q3 13 12 12M12 12Q4 16 1 10L3 9 2 7Q8 4 12 12"/><circle cx="12" cy="12" r="2.3" fill="#ffe8a5"/></svg>春</button>
-<button id="season-summer" aria-pressed="false">
+<button id="season-summer" aria-pressed="false" data-en="Summer">
 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 18C-1 7 10 5 22 2C21 16 17 23 7 19L17 8Z"/><path d="m3 21 9-10" stroke="currentColor" stroke-width="2"/></svg>夏</button>
-<button id="season-autumn" aria-pressed="false">
+<button id="season-autumn" aria-pressed="false" data-en="Fall">
 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 1 2.6 7.5L21 5l-2 7 5-1-5 6 1 2-7-1v5h-2v-5l-7 1 1-2-5-6 5 1-2-7 6.4 3.5Z"/></svg>秋</button>
-<button id="season-winter" aria-pressed="false">
+<button id="season-winter" aria-pressed="false" data-en="Winter">
 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1v22M3 6l18 12M3 18 21 6M9 3l3 3 3-3M9 21l3-3 3 3M3 10l4-1-1-4M3 14l4 1-1 4M21 10l-4-1 1-4M21 14l-4 1 1 4"/></svg>冬</button>
 </div>
 </div>
-<div id="nearby" role="group" aria-label="近くの地点から選ぶ" hidden></div>
-<div class="layers" role="group" aria-label="地形の表示設定">
-<button id="garden" aria-pressed="true" title="現在の城跡を描いた絵地図と陰影図を切り替え">絵地図</button>
-<button id="photo" aria-pressed="false" title="航空写真と陰影図を切り替え">航空写真</button>
-<button id="lines" aria-pressed="false" title="等高線の表示切替">等高線</button>
-<button id="fine" aria-pressed="false" aria-label="高精細な0.5m格子に切り替え" title="地形の格子間隔を切り替え">1 m</button>
+<div id="nearby" role="group" aria-label="近くの地点から選ぶ" hidden data-en-aria-label="Choose a nearby stop"></div>
+<div class="layers" role="group" aria-label="地形の表示設定" data-en-aria-label="Map layers">
+<button id="garden" aria-pressed="true" title="現在の城跡を描いた絵地図と陰影図を切り替え" data-en-title="Switch between the illustrated map and shaded relief" data-en="Map">絵地図</button>
+<button id="photo" aria-pressed="false" title="航空写真と陰影図を切り替え" data-en-title="Toggle aerial photos" data-en="Aerial">航空写真</button>
+<button id="lines" aria-pressed="false" title="等高線の表示切替" data-en-title="Toggle contour lines" data-en="Contours">等高線</button>
+<button id="fine" aria-pressed="false" aria-label="高精細な0.5m格子に切り替え" title="地形の格子間隔を切り替え" data-en-aria-label="Use a detailed 0.5 m grid" data-en-title="Change terrain grid spacing">1 m</button>
 </div>
-<div class="progress"><span id="map-status" role="status"></span><button id="retry" hidden>再試行</button></div>
-<button id="north" title="北を上にする" aria-label="北を上にする"><div id="needle"><b>N</b><svg viewBox="0 0 24 36"><path d="M12 0 21 19 12 16 3 19Z" fill="#b53a2b"/><path d="M12 36 3 21 12 18 21 21Z" fill="#435752"/></svg></div></button>
+<div class="progress"><span id="map-status" role="status"></span><button id="retry" hidden data-en="Retry">再試行</button></div>
+<button id="north" title="北を上にする" aria-label="北を上にする" data-en-title="Reset north" data-en-aria-label="Reset north"><div id="needle"><b>N</b><svg viewBox="0 0 24 36"><path d="M12 0 21 19 12 16 3 19Z" fill="#b53a2b"/><path d="M12 36 3 21 12 18 21 21Z" fill="#435752"/></svg></div></button>
 <div id="tools">
-<button id="labels" title="ピンの表示切替" aria-label="ピンの表示" aria-pressed="true"><i data-icon="pin"></i></button>
-<button id="reset" title="全体に戻す" aria-label="全体に戻す"><i data-icon="fit"></i></button>
-<button id="pan" aria-pressed="false" title="移動モード" aria-label="移動モード"><i data-icon="move"></i></button>
-<div><button id="plus" title="拡大" aria-label="拡大"><i data-icon="plus"></i></button>
-<button id="minus" title="縮小" aria-label="縮小"><i data-icon="minus"></i></button></div>
+<button id="labels" title="ピンの表示切替" aria-label="ピンの表示" aria-pressed="true" data-en-title="Show or hide pins" data-en-aria-label="Map pins"><i data-icon="pin"></i></button>
+<button id="reset" title="全体に戻す" aria-label="全体に戻す" data-en-title="Fit map" data-en-aria-label="Fit map"><i data-icon="fit"></i></button>
+<button id="pan" aria-pressed="false" title="移動モード" aria-label="移動モード" data-en-title="Pan mode" data-en-aria-label="Pan mode"><i data-icon="move"></i></button>
+<div><button id="plus" title="拡大" aria-label="拡大" data-en-title="Zoom in" data-en-aria-label="Zoom in"><i data-icon="plus"></i></button>
+<button id="minus" title="縮小" aria-label="縮小" data-en-title="Zoom out" data-en-aria-label="Zoom out"><i data-icon="minus"></i></button></div>
 </div>
-<div class="caption"><span>山梨県点群データを加工 ｜ <em id="pin-note">ピンは目安</em><a id="osm" hidden href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a></span><span id="hint">ドラッグで回転　右ドラッグで移動　ホイールで拡大</span></div>
+<div class="caption"><span data-en="Yamanashi LiDAR ·">山梨県点群データを加工 ｜ <em id="pin-note" data-en="Approximate pins">ピンは目安</em><a id="osm" hidden href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a></span><span id="hint" data-en="Drag to rotate · Right-drag to pan · Scroll to zoom">ドラッグで回転　右ドラッグで移動　ホイールで拡大</span></div>
 </section>
 <aside>
 <div id="walk-bar" hidden>
-  <button id="walk-settings" aria-label="現地ガイドの設定" aria-describedby="walk-mode walk-quality walk-state" aria-haspopup="dialog">
+  <button id="walk-settings" aria-label="現地ガイドの設定" aria-describedby="walk-mode walk-quality walk-state" aria-haspopup="dialog" data-en-aria-label="On-site settings">
     <span><b id="walk-mode"></b><small id="walk-quality"></small><i data-icon="settings"></i></span>
     <strong id="walk-state"></strong>
   </button>
-  <button id="walk-pause" aria-label="一時停止"><i data-icon="pause"></i></button>
-  <button id="walk-next" hidden>次へ<i data-icon="next"></i></button>
-  <button id="walk-center" aria-label="現在地を表示" hidden><i data-icon="target"></i></button>
-  <button id="walk-end" aria-label="現地ガイドを終了"><i data-icon="close"></i></button>
+  <button id="walk-pause" aria-label="一時停止" data-en-aria-label="Pause"><i data-icon="pause"></i></button>
+  <button id="walk-next" hidden data-en="Next">次へ<i data-icon="next"></i></button>
+  <button id="walk-center" aria-label="現在地を表示" hidden data-en-aria-label="Zoom to my location"><i data-icon="target"></i></button>
+  <button id="walk-end" aria-label="現地ガイドを終了" data-en-aria-label="End on-site guide"><i data-icon="close"></i></button>
 </div>
 <div id="walk-choices" role="group" aria-labelledby="walk-choice-label" hidden>
-  <span id="walk-choice-label">ここで聞く</span>
+  <span id="walk-choice-label" data-en="Nearby">ここで聞く</span>
   <div id="walk-options"></div>
 </div>
 <div id="cover">
-<div class="eyebrow"><i data-icon="pin"></i>山梨県 韮崎市</div>
-<div class="cover-head"><h2>城跡をめぐる</h2>
-<button id="walk-open" aria-haspopup="dialog"><i data-icon="locate"></i>現地ガイド</button></div>
-<div id="starters" aria-label="気になる質問から始める">
+<div class="eyebrow" data-en="Nirasaki, Yamanashi"><i data-icon="pin"></i>山梨県 韮崎市</div>
+<div class="cover-head"><h2 data-en="Explore the ruins">城跡をめぐる</h2>
+<button id="walk-open" aria-haspopup="dialog" data-en="On-site guide"><i data-icon="locate"></i>現地ガイド</button></div>
+<div id="starters" aria-label="気になる質問から始める" data-en-aria-label="Start with a question">
 <button id="start-stay" type="button">勝頼は何日住んだ？</button>
 <button id="start-moat" type="button">堀に水はあった？</button>
 </div>
-<div class="listHead"><b>ガイド地点</b><span>全15か所</span></div>
-<nav id="list" aria-label="ガイド地点"></nav>
+<div class="listHead"><b data-en="Stops">ガイド地点</b><span data-en="15 in total">全15か所</span></div>
+<nav id="list" aria-label="ガイド地点" data-en-aria-label="Stops"></nav>
 </div>
 <div id="chat" hidden>
-<div class="topic"><button id="all"><i data-icon="grid"></i>一覧</button><div><small id="kana"></small><h2 id="title"></h2><small id="elevation"></small></div><button id="focus" aria-label="選択地点を表示" title="選択地点を表示"><i data-icon="target"></i></button></div>
+<div class="topic"><button id="all" data-en="List"><i data-icon="grid"></i>一覧</button><div><small id="kana"></small><h2 id="title"></h2><small id="elevation"></small></div><button id="focus" aria-label="選択地点を表示" title="選択地点を表示" data-en-aria-label="Focus on this stop" data-en-title="Focus on this stop"><i data-icon="target"></i></button></div>
 <div id="log" role="log"></div>
 <div id="profile" hidden></div>
 <div id="suggest"></div>
 </div>
 <div id="bottom">
-<div id="feedback" hidden aria-label="フィードバックモード" role="group">
+<div id="feedback" hidden aria-label="フィードバックモード" role="group" data-en-aria-label="Audio feedback">
   <small id="feedback-state" role="status"></small>
-  <button id="mark-silent">無音を記録</button>
-  <button id="recover-now">復旧・再生</button>
-  <button id="open-report" aria-haspopup="dialog">ログ</button>
+  <button id="mark-silent" data-en="No sound">無音を記録</button>
+  <button id="recover-now" data-en="Reset audio">復旧・再生</button>
+  <button id="open-report" aria-haspopup="dialog" data-en="Log">ログ</button>
 </div>
-<div id="search-progress" hidden><span id="search-wait" role="status"></span><button type="button" id="stop-search">中止</button></div>
+<div id="search-progress" hidden><span id="search-wait" role="status"></span><button type="button" id="stop-search" data-en="Cancel">中止</button></div>
 <div id="note" role="status"></div>
-<div id="media-bar" hidden><audio id="player" controls playsinline preload="none" aria-label="ガイド音声"></audio><button id="close-player" aria-label="再生を閉じる"><i data-icon="close"></i></button></div>
+<div id="media-bar" hidden><audio id="player" controls playsinline preload="none" aria-label="ガイド音声" data-en-aria-label="Narration"></audio><button id="close-player" aria-label="再生を閉じる" data-en-aria-label="Close player"><i data-icon="close"></i></button></div>
 <div id="voice-status" hidden>
 <div class="input-state"><span id="voice-state" role="status"></span><div id="meter" hidden aria-hidden="true"><div id="meter-fill"></div></div></div>
-<button id="cancel-voice" type="button">中止</button><button id="finish-voice" type="button" hidden>完了</button>
+<button id="cancel-voice" type="button" data-en="Cancel">中止</button><button id="finish-voice" type="button" hidden data-en="Done">完了</button>
 </div>
 <form id="question">
-<button type="button" id="mic" aria-label="音声で質問" title="音声で質問"><i id="mic-shape" data-icon="mic"></i></button>
-<input type="text" id="input" placeholder="質問を入力" aria-label="質問" autocomplete="off" maxlength="240" enterkeyhint="send">
-<button type="button" id="conversation" aria-pressed="false">会話モード</button>
-<button id="send" aria-label="送信" disabled><i data-icon="send"></i></button>
+<button type="button" id="mic" aria-label="音声で質問" title="音声で質問" data-en-aria-label="Ask by voice" data-en-title="Ask by voice"><i id="mic-shape" data-icon="mic"></i></button>
+<input type="text" id="input" placeholder="質問を入力" aria-label="質問" autocomplete="off" maxlength="240" enterkeyhint="send" data-en-placeholder="Ask a question" data-en-aria-label="Question">
+<button type="button" id="conversation" aria-pressed="false" data-en="Chat">会話モード</button>
+<button id="send" aria-label="送信" disabled data-en-aria-label="Send"><i data-icon="send"></i></button>
 </form>
 </div>
 </aside>
 </main>
 <dialog id="audio-report" aria-labelledby="report-title">
-  <div class="head"><h2 id="report-title">フィードバックモード</h2><button id="close-report" aria-label="閉じる"><i data-icon="close"></i></button></div>
-  <p>音が聞こえないときは「無音を記録」を押してから「復旧・再生」を試してください。</p>
+  <div class="head"><h2 id="report-title" data-en="Audio feedback">フィードバックモード</h2><button id="close-report" aria-label="閉じる" data-en-aria-label="Close"><i data-icon="close"></i></button></div>
+  <p data-en="If you hear nothing, tap No sound, then Reset audio.">音が聞こえないときは「無音を記録」を押してから「復旧・再生」を試してください。</p>
   <p id="report-summary"></p>
-  <p>音声の処理状況と時刻を記録します。録音・質問文・位置情報は含みません。自動送信はしません。</p>
-  <textarea id="report-json" aria-label="音声ログ" readonly spellcheck="false"></textarea>
-  <div class="report-actions"><button id="report-save">JSONを保存</button><button id="report-copy">コピー</button><button id="report-clear">消去</button></div>
+  <p data-en="This local log records audio status and timing. It excludes recordings, questions and location. Nothing is sent automatically.">音声の処理状況と時刻を記録します。録音・質問文・位置情報は含みません。自動送信はしません。</p>
+  <textarea id="report-json" aria-label="音声ログ" readonly spellcheck="false" data-en-aria-label="Audio log"></textarea>
+  <div class="report-actions"><button id="report-save" data-en="Save JSON">JSONを保存</button><button id="report-copy" data-en="Copy">コピー</button><button id="report-clear" data-en="Clear">消去</button></div>
   <small id="report-status" role="status"></small>
 </dialog>
 <dialog id="trails" aria-labelledby="trail-title">
-  <div class="head"><h2 id="trail-title">散策路</h2><button id="trail-dismiss" aria-label="閉じる"><i data-icon="close"></i></button></div>
-  <p>朱色が散策路、白い丸が出発点です。</p>
+  <div class="head"><h2 id="trail-title" data-en="Trails">散策路</h2><button id="trail-dismiss" aria-label="閉じる" data-en-aria-label="Close"><i data-icon="close"></i></button></div>
+  <p data-en="The red line marks the trail. The white dot marks its starting point.">朱色が散策路、白い丸が出発点です。</p>
   <button id="trail-loop" class="trail-option">
-    <b>城内一周</b><span id="trail-loop-length"></span>
-    <small>西出構付近から乾門、帯郭、丸馬出を経て本丸へ。二の丸と井戸跡を通って戻ります。</small>
+    <b data-en="Castle loop">城内一周</b><span id="trail-loop-length"></span>
+    <small data-en="From the West Outwork, pass the Northwest Gate, Belt Bailey and Round Bastion to the Main Bailey. Return via the Second Bailey and Well Site.">西出構付近から乾門、帯郭、丸馬出を経て本丸へ。二の丸と井戸跡を通って戻ります。</small>
   </button>
   <button id="trail-short" class="trail-option">
-    <b>本丸への近道</b><span id="trail-short-length"></span>
-    <small>西出構付近から乾門、井戸跡、二の丸を経て本丸へ向かう片道です。</small>
+    <b data-en="Shortcut to Main Bailey">本丸への近道</b><span id="trail-short-length"></span>
+    <small data-en="A one-way route from the West Outwork via the Northwest Gate, Well Site and Second Bailey.">西出構付近から乾門、井戸跡、二の丸を経て本丸へ向かう片道です。</small>
   </button>
   <button id="trail-stairs" class="trail-option">
-    <b>藤武神社の石段から</b><span id="trail-stairs-length"></span>
-    <small>東の赤い鳥居から249段の急な石段を上り、神社と本丸へ。二の丸と井戸跡を経て乾門に抜けます。</small>
+    <b data-en="Fujitake Shrine steps">藤武神社の石段から</b><span id="trail-stairs-length"></span>
+    <small data-en="From the red torii in the east, 249 steep steps lead to the shrine and Main Bailey. The route continues past the Second Bailey and Well Site to the Northwest Gate.">東の赤い鳥居から249段の急な石段を上り、神社と本丸へ。二の丸と井戸跡を経て乾門に抜けます。</small>
   </button>
-  <div class="trail-caution"><b>現地未確認の参考図です</b>
-    <p>案内図と地形から推定した道筋です。駐車場までの道は含みません。現地では掲示と通行規制に従ってください。</p>
-    <a href="https://www.nirasaki-kankou.jp/material/files/group/18/shinpujo.pdf#page=2" target="_blank" rel="noopener noreferrer">観光協会の徒歩順路を見る（PDF）</a>
+  <div class="trail-caution"><b data-en="Approximate routes only">現地未確認の参考図です</b>
+    <p data-en="Routes are inferred from maps and terrain. Access has not been verified. The approach from the parking lot is omitted. Follow local signs and closures.">案内図と地形から推定した道筋です。駐車場までの道は含みません。現地では掲示と通行規制に従ってください。</p>
+    <a href="https://www.nirasaki-kankou.jp/material/files/group/18/shinpujo.pdf#page=2" target="_blank" rel="noopener noreferrer" data-en="Tourism association trail map (PDF in Japanese)">観光協会の徒歩順路を見る（PDF）</a>
   </div>
-  <button id="trail-clear" hidden>散策路を非表示にする</button>
+  <button id="trail-clear" hidden data-en="Hide trail">散策路を非表示にする</button>
 </dialog>
 <dialog id="walk" aria-labelledby="walk-title">
-  <div class="head"><h2 id="walk-title">現地ガイド</h2><button id="walk-dismiss" aria-label="閉じる"><i data-icon="close"></i></button></div>
-  <p class="walk-intro">青い点が現在地です。ピンまで行く必要はありません。離れた場所でも番号を選んで聞けます。</p>
-  <p class="walk-intro">現在地ボタンで周辺を拡大できます。「方位」を許可すると、端末の向きが青い扇で表示されます。水平に持ち、向きは目安にしてください。「全画面」でも音声案内は続きます。</p>
+  <div class="head"><h2 id="walk-title" data-en="On-site guide">現地ガイド</h2><button id="walk-dismiss" aria-label="閉じる" data-en-aria-label="Close"><i data-icon="close"></i></button></div>
+  <p class="walk-intro" data-en="The blue dot shows your location. Stay on the path and tap any number to listen from a distance.">青い点が現在地です。ピンまで行く必要はありません。離れた場所でも番号を選んで聞けます。</p>
+  <p class="walk-intro" data-en="Tap the location button to zoom in. Allow compass access to see the direction your phone faces as a blue fan. Hold it flat for an approximate reading. Audio continues in full screen.">現在地ボタンで周辺を拡大できます。「方位」を許可すると、端末の向きが青い扇で表示されます。水平に持ち、向きは目安にしてください。「全画面」でも音声案内は続きます。</p>
   <section class="trial" id="walk-trial" hidden>
-    <h3><i data-icon="walk"></i>GPSシミュレーション</h3>
-    <p>位置情報は使いません。青い点の動きや停止位置はテスト用です。</p>
-    <label class="field-row">試す方法<select id="walk-course">
-      <option value="">地点を指定</option><option value="loop">散策路・城内一周</option><option value="short">散策路・本丸への近道</option>
-      <option value="stairs">藤武神社の石段から</option>
+    <h3 data-en="GPS demo"><i data-icon="walk"></i>GPSシミュレーション</h3>
+    <p data-en="The blue dot and stops are simulated. This demo does not use your location.">位置情報は使いません。青い点の動きや停止位置はテスト用です。</p>
+    <label class="field-row" data-en="Mode">試す方法<select id="walk-course">
+      <option value="" data-en="Choose a stop">地点を指定</option><option value="loop" data-en="Castle loop">散策路・城内一周</option><option value="short" data-en="Shortcut to Main Bailey">散策路・本丸への近道</option>
+      <option value="stairs" data-en="Fujitake Shrine steps">藤武神社の石段から</option>
     </select></label>
     <p id="walk-route-note" hidden></p>
     <div id="walk-pin-fields">
-    <label class="field-row">見どころ<select id="walk-stop"></select></label>
-    <label class="field-row">ピンから<select id="walk-offset">
-      <option value="10">10 m（自動案内）</option>
-      <option value="30">30 m（選んで聞く）</option>
+    <label class="field-row" data-en="Stop">見どころ<select id="walk-stop"></select></label>
+    <label class="field-row" data-en="Offset">ピンから<select id="walk-offset">
+      <option value="10" data-en="10 m (automatic)">10 m（自動案内）</option>
+      <option value="30" data-en="30 m (choose)">30 m（選んで聞く）</option>
     </select></label>
     </div>
-    <div class="field-row" role="group" aria-labelledby="accuracy-label"><span id="accuracy-label">測位精度</span><div id="walk-accuracy">
+    <div class="field-row" role="group" aria-labelledby="accuracy-label"><span id="accuracy-label" data-en="Accuracy">測位精度</span><div id="walk-accuracy">
       <button aria-pressed="true" data-accuracy="5">±5 m</button>
       <button aria-pressed="false" data-accuracy="12">±12 m</button>
       <button aria-pressed="false" data-accuracy="30">±30 m</button>
     </div></div>
-    <label id="walk-chain-label" class="walk-chain"><input type="checkbox" id="walk-auto">案内が終わったら次の地点へ進む</label>
-    <span id="walk-choice-hint" class="walk-chain" hidden>「ここで聞く」で近くの見どころを選べます。</span>
-    <button id="walk-start"><i data-icon="play"></i><span id="walk-start-text">シミュレーション開始</span></button>
+    <label id="walk-chain-label" class="walk-chain" data-en="Continue after each stop"><input type="checkbox" id="walk-auto">案内が終わったら次の地点へ進む</label>
+    <span id="walk-choice-hint" class="walk-chain" hidden data-en="Choose a stop under Nearby.">「ここで聞く」で近くの見どころを選べます。</span>
+    <button id="walk-start"><i data-icon="play"></i><span id="walk-start-text" data-en="Start simulation">シミュレーション開始</span></button>
     <div class="walk-secondary">
-      <button id="walk-pick"><i data-icon="pin"></i>地図で位置を指定</button>
-      <button id="walk-restart" hidden>案内をリセット</button>
+      <button id="walk-pick" data-en="Pick on map"><i data-icon="pin"></i>地図で位置を指定</button>
+      <button id="walk-restart" hidden data-en="Reset guide">案内をリセット</button>
     </div>
   </section>
   <section class="real">
-    <h3><i data-icon="locate"></i>新府城跡にいる方</h3>
-    <p>見どころの近くで5秒ほど立ち止まると、案内が始まります。会話モード中は話の合間にお知らせします。「ここは？」と聞いてみてください。現地の案内表示に従い、見学路からお聞きください。</p>
-    <p>範囲外では Google マップで新府城跡を表示します。ガイドで取得した現在地は保存・送信しません。</p>
-    <button id="walk-live">現在地を使って開始</button>
+    <h3 data-en="At Shinpu Castle"><i data-icon="locate"></i>新府城跡にいる方</h3>
+    <p data-en="Pause near a stop for about five seconds to hear the guide. In Chat, it waits for a break. Try asking “Where am I?” Follow local signs and stay on the visitor paths.">見どころの近くで5秒ほど立ち止まると、案内が始まります。会話モード中は話の合間にお知らせします。「ここは？」と聞いてみてください。現地の案内表示に従い、見学路からお聞きください。</p>
+    <p data-en="Outside the site, Google Maps shows the castle. This guide does not save or send your location.">範囲外では Google マップで新府城跡を表示します。ガイドで取得した現在地は保存・送信しません。</p>
+    <button id="walk-live" data-en="Start with my location">現在地を使って開始</button>
   </section>
 </dialog>
 <dialog id="walk-away" aria-labelledby="walk-away-text">
   <div class="head">
-    <p id="walk-away-text">現地ガイドは、新府城跡でご利用いただけます。</p>
-    <button id="walk-away-close" aria-label="閉じる"><i data-icon="close"></i></button>
+    <p id="walk-away-text" data-en="The on-site guide is available at Shinpu Castle Ruins.">現地ガイドは、新府城跡でご利用いただけます。</p>
+    <button id="walk-away-close" aria-label="閉じる" data-en-aria-label="Close"><i data-icon="close"></i></button>
   </div>
-  <iframe id="walk-away-map" title="新府城跡の周辺地図（Google マップ）" referrerpolicy="no-referrer" allow="geolocation 'none'; microphone 'none'; camera 'none'"></iframe>
-  <p id="walk-access"><i data-icon="walk"></i>JR新府駅から徒歩約15分</p>
+  <iframe id="walk-away-map" title="新府城跡の周辺地図（Google マップ）" referrerpolicy="no-referrer" allow="geolocation 'none'; microphone 'none'; camera 'none'" data-en-title="Area around Shinpu Castle (Google Maps)"></iframe>
+  <p id="walk-access" data-en="About a 15-minute walk from JR Shinpu Station"><i data-icon="walk"></i>JR新府駅から徒歩約15分</p>
   <div id="walk-routes">
-    <a id="walk-castle" href="https://www.google.com/maps/dir/?api=1&amp;destination=%E6%96%B0%E5%BA%9C%E5%9F%8E%E8%B7%A1%20%E5%B1%B1%E6%A2%A8%E7%9C%8C%E9%9F%AE%E5%B4%8E%E5%B8%82&amp;destination_place_id=ChIJ3eCXcpMMHGAReIvxAmZS9NQ" target="_blank" rel="noopener noreferrer" aria-label="Google マップで新府城跡への経路を見る"><i data-icon="locate"></i>城跡への経路</a>
-    <a id="walk-parking" href="https://www.google.com/maps/dir/?api=1&amp;destination=%E6%96%B0%E5%BA%9C%E5%85%AC%E5%9C%92%E9%A7%90%E8%BB%8A%E5%A0%B4%20%E5%B1%B1%E6%A2%A8%E7%9C%8C%E9%9F%AE%E5%B4%8E%E5%B8%82&amp;destination_place_id=ChIJX-1S1ZIMHGARbGcDTRZkWMQ&amp;travelmode=driving" target="_blank" rel="noopener noreferrer" aria-label="Google マップで新府城跡の駐車場への車の経路を見る"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M10 17V7h3a3 3 0 0 1 0 6h-3"/></svg>駐車場への経路</a>
+    <a id="walk-castle" href="https://www.google.com/maps/dir/?api=1&amp;destination=%E6%96%B0%E5%BA%9C%E5%9F%8E%E8%B7%A1%20%E5%B1%B1%E6%A2%A8%E7%9C%8C%E9%9F%AE%E5%B4%8E%E5%B8%82&amp;destination_place_id=ChIJ3eCXcpMMHGAReIvxAmZS9NQ" target="_blank" rel="noopener noreferrer" aria-label="Google マップで新府城跡への経路を見る" data-en-aria-label="Directions to Shinpu Castle on Google Maps" data-en="To the castle"><i data-icon="locate"></i>城跡への経路</a>
+    <a id="walk-parking" href="https://www.google.com/maps/dir/?api=1&amp;destination=%E6%96%B0%E5%BA%9C%E5%85%AC%E5%9C%92%E9%A7%90%E8%BB%8A%E5%A0%B4%20%E5%B1%B1%E6%A2%A8%E7%9C%8C%E9%9F%AE%E5%B4%8E%E5%B8%82&amp;destination_place_id=ChIJX-1S1ZIMHGARbGcDTRZkWMQ&amp;travelmode=driving" target="_blank" rel="noopener noreferrer" aria-label="Google マップで新府城跡の駐車場への車の経路を見る" data-en-aria-label="Driving directions to the parking lot on Google Maps" data-en="To parking"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M10 17V7h3a3 3 0 0 1 0 6h-3"/></svg>駐車場への経路</a>
   </div>
 </dialog>
-<dialog id="info"><div class="head"><h2>使い方と資料</h2><button aria-label="閉じる" onclick="this.closest('dialog').close()"><i data-icon="close"></i></button></div>
-<h3>地形を動かす</h3><p>指1本で左右に回転、上下に傾けます。指2本で動かすと平行移動、間隔を変えると拡大・縮小できます。マウスでは右ドラッグで移動、ホイールで拡大できます。</p>
-<label id="guide-setting"><input id="guide-camera" type="checkbox" checked>解説に合わせて視点を動かす</label>
-<p>地図を指で動かすと、その案内中の自動移動が止まります。黄色い線は現在の三日月堀のくぼみや丸馬出の斜面をたどる目安です。</p>
-<p>「本丸と二の丸の高低差は？」と聞くと、白い破線に沿った現在の地形断面を表示します。ピン間を直線で測ったもので、縦横の縮尺は異なります。</p>
-<h3>散策路</h3>
-<p>地図の「散策路」で城内一周、本丸への近道、藤武神社の石段からの3コースを選べます。「散策路を見せて」「本丸への近道は？」「石段のコースを見せて」と聞くこともできます。白い丸が出発点です。距離は地図上の概算です。</p>
-<p>朱色の線は観光協会の案内と資料館の散策記録を参考に、地形に合わせて推定しました。石段のコースは東の鳥居から乾門への片道です。急な石段では足元に注意し、画面の操作は平らな場所で立ち止まってからお願いします。</p>
-<p>北側の道の一部は地形データの範囲外です。駐車場から起点までの道や県道の横断位置は表示していません。現地の通行状況は未確認です。</p>
-<a href="https://www.nirasaki-kankou.jp/material/files/group/18/shinpujo.pdf#page=2" target="_blank" rel="noopener">韮崎市観光協会「新府城と七里岩」徒歩順路</a>
-<a href="https://niramin01.blog.fc2.com/blog-entry-521.html" target="_blank" rel="noopener">韮崎市民俗資料館「新府城跡を歩きました」散策コース</a>
-<a href="https://niramin01.blog.fc2.com/blog-entry-522.html" target="_blank" rel="noopener">韮崎市民俗資料館「新府城跡を歩きました」帯郭と藤武神社の石段</a>
-<a href="https://www.nirasaki-kankou.jp/event_schedule/event_info/8936.html" target="_blank" rel="noopener">韮崎市観光協会「お新府さん」249段の石段と神輿</a>
-<a href="https://niramin01.blog.fc2.com/blog-entry-523.html" target="_blank" rel="noopener">韮崎市民俗資料館「新府城跡を歩きました」大手から本丸・井戸跡へ</a>
-<h3>現地ガイド</h3>
-<p>ピンは解説の対象を示しています。ピンまで歩く必要はありません。見学路から「ここで聞く」で近くの見どころを選べます。候補にない場所も地図の番号や一覧から聞けます。通行や見学については現地の掲示に従ってください。</p>
-<p id="walk-trial-help" hidden>シミュレーションでは、散策路をたどる方法と地点を指定する方法を試せます。地点指定ではピンから10 mまたは30 mの位置か、地図上の任意の位置を試せます。「次へ」で先へ進めます。</p>
-<p>現地では「現在地を使って開始」で位置情報の利用を許可し、画面を開いたままお使いください。自動案内は見学位置の近くで5秒ほど立ち止まると始まります。位置は仮設定です。測位精度が15 mを超える場合や、複数の地点を区別できないときは自動案内を保留します。会話モードでは、話の合間に短く案内して元の会話に戻ります。「ここは？」と聞くと、現在地に近い見どころを案内します。同じ場所の自動案内は1回です。何度でも番号から聞き直せます。×で測位と案内を終了します。</p>
-<h3>案内を聞く・質問する</h3><p>地形上の番号か一覧の地名をタップすると案内が始まります。地形を動かしても、画面内の番号は一覧と同じです。近くの候補が出たら、聞きたい地名を選んでください。右側のピンのボタンで、地点をすべて隠せます。読み上げ中に停止ボタンを押すと中断できます。「もっと詳しく」「ここの標高は？」のように続けてみてください。「本丸と二の丸の高低差は？」と質問すると、比較する2地点を赤と緑で表示します。全体に戻すと15地点を見渡せます。回答は用意した資料の範囲に限られます。</p>
-<p>文字の質問はこのページ内で処理し、履歴は再読み込みで消えます。左のマイクを押し、初回は「マイクを使う」を選んでください。「聞いています」と出たら話します。話し終わると自動で質問します。「完了」で早めに確定できます。「声を選ぶ」から、話者と声質を組み合わせて選べます。変更するたびに直前の案内が流れます。選んだ話者と声質はこのブラウザに保存します。聞こえないときは「声を選ぶ」から「音声を復旧して再生」をお試しください。再生が制限されている場合は、画面下に表示される再生ボタンを押してください。</p>
-<h3>気になるところから聞く</h3>
-<p>答えの下に、その話からつながる質問が出ます。選ぶか、声や文字で聞いてください。「歴史が好き」「地形を中心に」「発掘の話を聞きたい」「景色を見たい」「城の守りが気になる」でも話題を変えられます。</p>
-<p>「次のおすすめは？」で次の候補が出ます。「地図で見る」でその場所の説明を聞けます。「ここをもっと」で今の場所を掘り下げます。「説明だけ」で案内人からの問いかけを控えます。</p>
-<p>聞いた話や訪れた場所はこのページ内でのみ、説明や候補選びに使います。「案内をリセット」で、会話の表示を残して好みと訪問の記録を消せます。再読み込みすると会話も消えます。</p>
+<dialog id="info"><div class="head"><h2 data-en="Help and sources">使い方と資料</h2><button aria-label="閉じる" onclick="this.closest('dialog').close()" data-en-aria-label="Close"><i data-icon="close"></i></button></div>
+<h3 data-en="Move the map">地形を動かす</h3><p data-en="Drag with one finger to rotate or tilt. Move two fingers to pan, or pinch to zoom. With a mouse, right-drag to pan and scroll to zoom.">指1本で左右に回転、上下に傾けます。指2本で動かすと平行移動、間隔を変えると拡大・縮小できます。マウスでは右ドラッグで移動、ホイールで拡大できます。</p>
+<label id="guide-setting" data-en="Move the camera with the guide"><input id="guide-camera" type="checkbox" checked>解説に合わせて視点を動かす</label>
+<p data-en="Moving the map pauses automatic camera moves for the current answer. Yellow lines trace the present-day Crescent Moat or the slope of the Round Bastion.">地図を指で動かすと、その案内中の自動移動が止まります。黄色い線は現在の三日月堀のくぼみや丸馬出の斜面をたどる目安です。</p>
+<p data-en="Ask “What’s the height difference between 1 and 2?” to see a profile along the dashed line. The vertical and horizontal scales differ.">「本丸と二の丸の高低差は？」と聞くと、白い破線に沿った現在の地形断面を表示します。ピン間を直線で測ったもので、縦横の縮尺は異なります。</p>
+<h3 data-en="Trails">散策路</h3>
+<p data-en="Choose the castle loop, shortcut or shrine steps under Trails. The white dot is the start. Distances are estimates.">地図の「散策路」で城内一周、本丸への近道、藤武神社の石段からの3コースを選べます。「散策路を見せて」「本丸への近道は？」「石段のコースを見せて」と聞くこともできます。白い丸が出発点です。距離は地図上の概算です。</p>
+<p data-en="The red paths are estimates based on local maps and museum records. The steps route runs one way from the eastern torii gate to the Northwest Gate. Stop on level ground before using the screen.">朱色の線は観光協会の案内と資料館の散策記録を参考に、地形に合わせて推定しました。石段のコースは東の鳥居から乾門への片道です。急な石段では足元に注意し、画面の操作は平らな場所で立ち止まってからお願いします。</p>
+<p data-en="Part of the northern path lies beyond this model. Parking approaches and road crossings are omitted. Check access locally.">北側の道の一部は地形データの範囲外です。駐車場から起点までの道や県道の横断位置は表示していません。現地の通行状況は未確認です。</p>
+<a href="https://www.nirasaki-kankou.jp/material/files/group/18/shinpujo.pdf#page=2" target="_blank" rel="noopener" data-en="Nirasaki Tourism Association · Walking map (PDF)">韮崎市観光協会「新府城と七里岩」徒歩順路</a>
+<a href="https://niramin01.blog.fc2.com/blog-entry-521.html" target="_blank" rel="noopener" data-en="Nirasaki Folk Museum · Walking route">韮崎市民俗資料館「新府城跡を歩きました」散策コース</a>
+<a href="https://niramin01.blog.fc2.com/blog-entry-522.html" target="_blank" rel="noopener" data-en="Nirasaki Folk Museum · Belt Bailey and shrine steps">韮崎市民俗資料館「新府城跡を歩きました」帯郭と藤武神社の石段</a>
+<a href="https://www.nirasaki-kankou.jp/event_schedule/event_info/8936.html" target="_blank" rel="noopener" data-en="Nirasaki Tourism Association · 249 steps and the portable shrine">韮崎市観光協会「お新府さん」249段の石段と神輿</a>
+<a href="https://niramin01.blog.fc2.com/blog-entry-523.html" target="_blank" rel="noopener" data-en="Nirasaki Folk Museum · Main Gate, Main Bailey and Well Site">韮崎市民俗資料館「新府城跡を歩きました」大手から本丸・井戸跡へ</a>
+<h3 data-en="On-site guide">現地ガイド</h3>
+<p data-en="Pins mark features. You can listen from the path. Tap a stop under Nearby or choose any number on the map. Observe local restrictions.">ピンは解説の対象を示しています。ピンまで歩く必要はありません。見学路から「ここで聞く」で近くの見どころを選べます。候補にない場所も地図の番号や一覧から聞けます。通行や見学については現地の掲示に従ってください。</p>
+<p id="walk-trial-help" hidden data-en="In the GPS demo, follow a route, select a stop with a 10 m or 30 m offset, or pick a location on the map. Tap Next to move on.">シミュレーションでは、散策路をたどる方法と地点を指定する方法を試せます。地点指定ではピンから10 mまたは30 mの位置か、地図上の任意の位置を試せます。「次へ」で先へ進めます。</p>
+<p data-en="Allow location access and keep the page open. Pause for about five seconds near a stop. If the location uncertainty exceeds 15 m or several stops overlap, automatic playback waits. Ask “Where am I?” for nearby stops. Each stop plays automatically once. Tap its number to hear it again, or × to end location tracking.">現地では「現在地を使って開始」で位置情報の利用を許可し、画面を開いたままお使いください。自動案内は見学位置の近くで5秒ほど立ち止まると始まります。位置は仮設定です。測位精度が15 mを超える場合や、複数の地点を区別できないときは自動案内を保留します。会話モードでは、話の合間に短く案内して元の会話に戻ります。「ここは？」と聞くと、現在地に近い見どころを案内します。同じ場所の自動案内は1回です。何度でも番号から聞き直せます。×で測位と案内を終了します。</p>
+<h3 data-en="Listen and ask">案内を聞く・質問する</h3><p data-en="Select a number or a name to start. The numbers stay the same as you rotate the map. Use the pin button to hide or reveal all stops. Tap Stop to pause the narration.">地形上の番号か一覧の地名をタップすると案内が始まります。地形を動かしても、画面内の番号は一覧と同じです。近くの候補が出たら、聞きたい地名を選んでください。右側のピンのボタンで、地点をすべて隠せます。読み上げ中に停止ボタンを押すと中断できます。「もっと詳しく」「ここの標高は？」のように続けてみてください。「本丸と二の丸の高低差は？」と質問すると、比較する2地点を赤と緑で表示します。全体に戻すと15地点を見渡せます。回答は用意した資料の範囲に限られます。</p>
+<p data-en="Type a question at any time. Changing languages reloads this page and ends the current conversation and on-site session. Your language and voice preferences are saved in this browser.">文字の質問はこのページ内で処理し、履歴は再読み込みで消えます。左のマイクを押し、初回は「マイクを使う」を選んでください。「聞いています」と出たら話します。話し終わると自動で質問します。「完了」で早めに確定できます。「声を選ぶ」から、話者と声質を組み合わせて選べます。変更するたびに直前の案内が流れます。選んだ話者と声質はこのブラウザに保存します。聞こえないときは「声を選ぶ」から「音声を復旧して再生」をお試しください。再生が制限されている場合は、画面下に表示される再生ボタンを押してください。</p>
+<h3 data-en="Follow your interests">気になるところから聞く</h3>
+<p data-en="Choose a follow-up question under an answer, or write your own. Ask about history, defenses, archaeology, terrain or views.">答えの下に、その話からつながる質問が出ます。選ぶか、声や文字で聞いてください。「歴史が好き」「地形を中心に」「発掘の話を聞きたい」「景色を見たい」「城の守りが気になる」でも話題を変えられます。</p>
+<p data-en="Try “What’s next?” to discover a different stop.">「次のおすすめは？」で次の候補が出ます。「地図で見る」でその場所の説明を聞けます。「ここをもっと」で今の場所を掘り下げます。「説明だけ」で案内人からの問いかけを控えます。</p>
+<p data-en="Your conversation is kept only in this tab until you reload the page.">聞いた話や訪れた場所はこのページ内でのみ、説明や候補選びに使います。「案内をリセット」で、会話の表示を残して好みと訪問の記録を消せます。再読み込みすると会話も消えます。</p>
+<div data-ja-only>
 <h3>案内の言い換えを試す</h3>
 <p>案内文の「言い換え」を押すと、元の案内と短い例を聞き比べられます。「この端末で生成する」を押したときだけ、Qwen3-0.6B を準備します。初回は約414 MBです。端末によっては時間がかかったり、メモリが足りず実行できないことがあります。</p>
 <p>選んだ地点や質問、これまでの話題に合わせて、確認した言い回しの範囲で短く言い換えます。通常の案内と同じ声で読み上げます。「次の質問にも使う」をオンにすると、このページを開いている間、対象の回答を自動で言い換えます。地点を選んだ直後の説明、数値の比較、聞き返し、資料にない質問には元の案内を使います。</p>
@@ -256,7 +260,7 @@
 <a href="search/LICENSE.txt" target="_blank" rel="noopener">Ruri のライセンス</a>
 <a href="search/ORT-LICENSE.txt" target="_blank" rel="noopener">ONNX Runtime のライセンス</a>
 <a href="search/ORT-Notices.txt" target="_blank" rel="noopener">ONNX Runtime の第三者ライセンス</a>
-<h3>会話モード</h3>
+<h3 data-en="Chat">会話モード</h3>
 <p>「会話モード」を押して開始すると、案内が終わるたびにマイクが自動で次の声を待ちます。「聞いています」と出てからお話しください。案内中はマイクとの接続を保ちますが、話し声を質問として認識しません。途中で話したいときは、案内の「停止」を押してください。</p>
 <p>「4番を教えて」で大手門の解説に切り替わります。「6番はどのくらい深い？」のように番号で質問したり、「4番と10番の違いは？」と2地点を比べたりできます。</p>
 <p>「見えた」「どこ？」と答えたり、別の質問をしたりできます。案内人からの問いかけを減らすには「説明だけ」と伝えてください。「会話終了」を押すか、聞き取り中に「会話終了」と言うとマイクを切ります。30秒間発話がないときや、ページを離れたときも終了します。通常のマイクボタンは一問ずつ使えます。</p>
@@ -273,35 +277,42 @@
 <a href="tts/LICENSE.txt" target="_blank" rel="noopener">音声合成モデルとランタイムのライセンス</a>
 <a href="https://github.com/simulacra-inc/chibi-tts" target="_blank" rel="noopener">Simulacra　chibi-tts</a>
 <a href="https://github.com/simulacra-inc/chibi-yomi" target="_blank" rel="noopener">Simulacra　chibi-yomi</a>
-<h3>地形と出典</h3><p>山梨県の航空レーザー測量による、現在の地形です。範囲は東西800 m、南北600 m。縦と横の縮尺は同じです。ピンの位置は地形を観察するための目安です。遺構の正確な境界や現地での見学経路を示すものではありません。</p>
-<p>最初に表示される「絵地図」には、現在の新府城跡の道や木々、藤武神社を描いています。右上の「絵地図」を押すと、地形の起伏が見やすい陰影図に切り替わります。もう一度押すと絵地図に戻ります。</p>
-<p>初めは日本時間で今の季節を表示します。地図下の「春」「夏」「秋」「冬」を押すと、同じ視点から木々の色を見比べられます。</p>
-<p>樹林の広がりは航空写真と地図から推定しています。樹木の位置や種類、季節の彩り、建物の姿はイメージです。散策路や道の線は参考で、通行の可否は現地の案内をご確認ください。</p>
-<p>「航空写真」で地形に写真を重ね、「等高線」で5 mごとの線と25 mごとの太線を表示できます。右端の「1 m」を押すと、格子間隔が0.5 mの高精細版に切り替わります。初回は約8 MBを追加で読み込みます。</p>
-<p>標高は本丸約524 mを基準に換算したピン位置の概算です。撮影・測量当時の様子で、建物や堀の戦国期の姿を復元したものではありません。</p>
-<p>出典　山梨県「山梨県点群データ（航空LP・MMS）」の地形とオルソ画像を加工。元の地形モデルの高さを格子データとして再構成し、航空写真・陰影図・等高線を重ねています。</p>
-<a target="_blank" rel="noopener" href="https://www.geospatial.jp/ckan/dataset/yamanashi-pointcloud-2024">山梨県点群データ ｜ G空間情報センター</a>
-<a target="_blank" rel="noopener" href="https://creativecommons.org/licenses/by/4.0/deed.ja">クリエイティブ・コモンズ 表示 4.0 国際</a>
-<a target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">絵地図の道路・建物・森林・水面・土塁など　© OpenStreetMap contributors</a>
-<a target="_blank" rel="noopener" href="landmarks.js?v=24">絵地図に使用した加工済み地図データ（ODbL 1.0）</a>
+</div>
+<div data-en-only hidden>
+<h3>English audio and questions</h3>
+<p>Choose an installed English voice and a reading speed under Voice. Use Replay to hear an answer again. If you hear nothing, open Voice and try Reset and replay. Voice availability depends on the device.</p>
+<p>Use the microphone for one question or Chat for a conversation. These features require a browser with on-device English recognition. If unavailable, type a question or use your keyboard’s dictation. Keyboard dictation uses your device’s own privacy settings.</p>
+<p>English answers come from the guide’s prepared material. Questions are matched locally. You can use numbers, names or descriptions. Try “Tell me about number 4”, “Compare 5 and 6” or “Tell me more”.</p>
+</div>
+<h3 data-en="Map and sources">地形と出典</h3><p data-en="The 3D map covers 800 m east to west and 600 m north to south. It uses present-day airborne laser measurements at the same horizontal and vertical scale. Pins are approximate, not surveyed boundaries or directions.">山梨県の航空レーザー測量による、現在の地形です。範囲は東西800 m、南北600 m。縦と横の縮尺は同じです。ピンの位置は地形を観察するための目安です。遺構の正確な境界や現地での見学経路を示すものではありません。</p>
+<p data-en="The illustrated map shows present-day paths, trees and Fujitake Shrine. Tap Map to see shaded relief. Tap again to return.">最初に表示される「絵地図」には、現在の新府城跡の道や木々、藤武神社を描いています。右上の「絵地図」を押すと、地形の起伏が見やすい陰影図に切り替わります。もう一度押すと絵地図に戻ります。</p>
+<p data-en="The season starts with the current season in Japan. The four season buttons change the colors without moving the camera.">初めは日本時間で今の季節を表示します。地図下の「春」「夏」「秋」「冬」を押すと、同じ視点から木々の色を見比べられます。</p>
+<p data-en="Wooded areas are estimated from maps and aerial images. Tree positions, species, seasons and buildings are illustrative. Follow local signs for path access.">樹林の広がりは航空写真と地図から推定しています。樹木の位置や種類、季節の彩り、建物の姿はイメージです。散策路や道の線は参考で、通行の可否は現地の案内をご確認ください。</p>
+<p data-en="Aerial shows photography. Contours adds lines every 5 m, with thicker lines every 25 m. Tap 1 m to download a finer 0.5 m grid (about 8 MB).">「航空写真」で地形に写真を重ね、「等高線」で5 mごとの線と25 mごとの太線を表示できます。右端の「1 m」を押すと、格子間隔が0.5 mの高精細版に切り替わります。初回は約8 MBを追加で読み込みます。</p>
+<p data-en="Elevations are estimates referenced to the Main Bailey at about 524 m. The model shows the surveyed terrain, not a reconstruction of the castle in its heyday.">標高は本丸約524 mを基準に換算したピン位置の概算です。撮影・測量当時の様子で、建物や堀の戦国期の姿を復元したものではありません。</p>
+<p data-en="The terrain grid, aerial imagery, relief shading and contours are derived from Yamanashi Prefecture’s point cloud and orthophotos. Most sources are in Japanese.">出典　山梨県「山梨県点群データ（航空LP・MMS）」の地形とオルソ画像を加工。元の地形モデルの高さを格子データとして再構成し、航空写真・陰影図・等高線を重ねています。</p>
+<a target="_blank" rel="noopener" href="https://www.geospatial.jp/ckan/dataset/yamanashi-pointcloud-2024" data-en="Yamanashi Prefecture point cloud · G-Spatial Information Center">山梨県点群データ ｜ G空間情報センター</a>
+<a target="_blank" rel="noopener" href="https://creativecommons.org/licenses/by/4.0/deed.ja" data-en="Creative Commons Attribution 4.0 International">クリエイティブ・コモンズ 表示 4.0 国際</a>
+<a target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright" data-en="Roads, buildings, woodland, water and earthworks © OpenStreetMap contributors">絵地図の道路・建物・森林・水面・土塁など　© OpenStreetMap contributors</a>
+<a target="_blank" rel="noopener" href="landmarks.js?v=24" data-en="Adapted map data (ODbL 1.0)">絵地図に使用した加工済み地図データ（ODbL 1.0）</a>
 <a target="_blank" rel="noopener" href="https://opendatacommons.org/licenses/odbl/1-0/">Open Database License 1.0</a>
-<a href="https://www.city.nirasaki.lg.jp/material/files/group/15/meotoishi33.pdf#page=3" target="_blank" rel="noopener">韮崎市「新府城縄張図」</a>
-<a href="https://www.city.nirasaki.lg.jp/soshikiichiran/kyoikuka/bunkazaitanto/1_1/3/1344.html" target="_blank" rel="noopener">韮崎市「新府城跡」</a>
-<a href="https://www.nirasaki-kankou.jp/kankou_spot/jinjya_bukkaku_rekishi/meisho_kyuseki/6562.html" target="_blank" rel="noopener noreferrer">韮崎市観光協会「新府城跡」アクセス・駐車場</a>
-<a href="https://www.pref.yamanashi.jp/bunka/maibun/yamanashinobunkazai_sb0005.html" target="_blank" rel="noopener">山梨県「山梨の文化財ガイド」</a>
-<a href="https://www.pref.yamanashi.jp/documents/102964/kofujoseibi_pub2.pdf#page=25" target="_blank" rel="noopener">山梨県「新府城の規模・築城」</a><div id="sources"></div>
+<a href="https://www.city.nirasaki.lg.jp/material/files/group/15/meotoishi33.pdf#page=3" target="_blank" rel="noopener" data-en="Nirasaki City · Castle plan">韮崎市「新府城縄張図」</a>
+<a href="https://www.city.nirasaki.lg.jp/soshikiichiran/kyoikuka/bunkazaitanto/1_1/3/1344.html" target="_blank" rel="noopener" data-en="Nirasaki City · Shinpu Castle Ruins">韮崎市「新府城跡」</a>
+<a href="https://www.nirasaki-kankou.jp/kankou_spot/jinjya_bukkaku_rekishi/meisho_kyuseki/6562.html" target="_blank" rel="noopener noreferrer" data-en="Nirasaki Tourism Association · Access and parking">韮崎市観光協会「新府城跡」アクセス・駐車場</a>
+<a href="https://www.pref.yamanashi.jp/bunka/maibun/yamanashinobunkazai_sb0005.html" target="_blank" rel="noopener" data-en="Yamanashi Prefecture · Cultural properties">山梨県「山梨の文化財ガイド」</a>
+<a href="https://www.pref.yamanashi.jp/documents/102964/kofujoseibi_pub2.pdf#page=25" target="_blank" rel="noopener" data-en="Yamanashi Prefecture · Castle size and construction">山梨県「新府城の規模・築城」</a><div id="sources"></div>
 </dialog>
 <dialog id="privacy" aria-labelledby="voice-title" aria-describedby="voice-copy">
-<div class="head"><h2 id="voice-title">音声で質問</h2><button id="cancel" aria-label="閉じる"><i data-icon="close"></i></button></div>
+<div class="head"><h2 id="voice-title" data-en="Ask by voice">音声で質問</h2><button id="cancel" aria-label="閉じる" data-en-aria-label="Close"><i data-icon="close"></i></button></div>
 <p id="voice-copy"></p>
 <p id="mic-code" hidden></p>
-<p class="voice-local">音声はこの端末で認識します。初回は音声認識に約18 MB、質問の意味検索に約54 MBを読み込みます。</p>
-<button id="agree"><i data-icon="mic"></i>マイクを使う</button>
-<a id="direct-guide" href="./" target="_blank" rel="noopener" hidden>ブラウザでガイドを開く</a>
-<button id="dictate">キーボードで音声入力</button>
+<p class="voice-local" data-en="The guide only uses on-device speech recognition. Keyboard dictation follows your keyboard’s privacy settings.">音声はこの端末で認識します。初回は音声認識に約18 MB、質問の意味検索に約54 MBを読み込みます。</p>
+<button id="agree" data-en="Use microphone"><i data-icon="mic"></i>マイクを使う</button>
+<a id="direct-guide" href="./" target="_blank" rel="noopener" hidden data-en="Open in browser">ブラウザでガイドを開く</a>
+<button id="dictate" data-en="Use the keyboard">キーボードで音声入力</button>
 </dialog>
-<dialog id="rewrite" aria-labelledby="rewrite-title">
-<div class="head"><h2 id="rewrite-title">案内を聞き比べる</h2><button id="rewrite-close" aria-label="閉じる"><i data-icon="close"></i></button></div>
+<dialog data-ja-only id="rewrite" aria-labelledby="rewrite-title">
+<div class="head"><h2 id="rewrite-title">案内を聞き比べる</h2><button id="rewrite-close" aria-label="閉じる" data-en-aria-label="Close"><i data-icon="close"></i></button></div>
 <div class="version">
 <div class="head"><h3>元の案内</h3><button id="original-listen" data-listen="聞く" aria-label="元の案内を聞く"></button></div>
 <p id="rewrite-original"></p>
@@ -324,8 +335,11 @@
 <label id="rewrite-setting" hidden><input type="checkbox" id="rewrite-auto">次の質問にも使う</label>
 <div id="rewrite-cleanup" hidden><button id="rewrite-off">モデルを停止</button><button id="rewrite-erase">保存データを削除</button></div>
 </dialog>
+<script src="language.js?v=1"></script>
 <script src="points.js?v=22"></script><script src="dialogue.js?v=22"></script>
 <script src="landmarks.js?v=24"></script><script src="canopy.js?v=24"></script><script src="shrine.js?v=24"></script><script src="diorama.js?v=25"></script><script src="mini-software.js?v=24"></script><script src="render.js?v=24"></script>
-<script src="profile.js?v=22"></script><script src="guide-views.js?v=23"></script><script src="terrain.js?v=28"></script><script src="narration.js?v=28"></script><script src="microphone.js?v=28"></script><script src="semantic.js?v=22"></script><script src="qwen/phrases.js?v=22"></script><script src="rewrite.js?v=22"></script><script src="tour-stories.js?v=22"></script><script src="topic-questions.js?v=22"></script><script src="tour.js?v=22"></script><script src="conversation.js?v=28"></script><script src="geo.js?v=22"></script><script src="arrival.js?v=28"></script><script src="trails.js?v=23"></script><script src="site-view.js?v=28"></script><script src="audio-log.js?v=28"></script>
-<script src="field.js?v=28"></script><script src="app.js?v=28"></script>
+<script src="profile.js?v=29"></script><script src="guide-views.js?v=29"></script><script src="terrain.js?v=29"></script><script src="narration.js?v=28"></script><script src="microphone.js?v=28"></script><script src="semantic.js?v=22"></script><script src="qwen/phrases.js?v=22"></script><script src="rewrite.js?v=22"></script><script src="tour-stories.js?v=22"></script><script src="topic-questions.js?v=22"></script>
+<script src="en-cards.js?v=1"></script><script src="en-conversation.js?v=1"></script><script src="en-speech.js?v=1"></script>
+<script src="tour.js?v=22"></script><script src="conversation.js?v=28"></script><script src="geo.js?v=22"></script><script src="arrival.js?v=28"></script><script src="trails.js?v=29"></script><script src="site-view.js?v=29"></script><script src="audio-log.js?v=29"></script>
+<script src="field.js?v=29"></script><script src="app.js?v=29"></script>
 </body></html>

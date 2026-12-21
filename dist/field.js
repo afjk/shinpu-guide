@@ -1,6 +1,7 @@
 // A position has one source at a time. The simulator supplies geographic
 // coordinates to the same conversion and arrival detector as watchPosition.
 window.makeFieldGuide=function({map,busy,arrive,announce,prime,stopAudio}){
+  const en=window.guideLang==='en'
   const el=id=>document.getElementById(id)
   const modal=el('walk'), bar=el('walk-bar'), state=el('walk-state')
   const params=new URLSearchParams(location.search)
@@ -24,11 +25,17 @@ window.makeFieldGuide=function({map,busy,arrive,announce,prime,stopAudio}){
   const stairs=shinpuTrails.stairs.path[0],northStart=shinpuTrails.short.path[0]
   const gate=anchors.length
   const stations=[...anchors,[stairs.x,stairs.north]]
-  const entrance={
+  const entrance=en?{
+    title:'Shrine steps',
+    text:'Look for the stone marker for Shinpu Castle and the red torii gate. The steep steps straight ahead lead to Fujitake Shrine. Another approach, called Otomezaka, branches off to the side. Both the shrine and the steps date from after Katsuyori’s time.'
+  }:{
     title:'石段入口',
     text:'「史跡 新府城跡」の石碑と、赤い鳥居が目印です。鳥居の正面は藤武神社へ上がる急な石段。脇には乙女坂という参道もあります。神社と石段ができたのは、勝頼の時代より後です。'
   }
-  const northInfo={
+  const northInfo=en?{
+    title:'North trailhead',
+    text:'You’re near the start of the northern trail on the map. This modern trailhead is separate from the castle’s old Main Gate to the south. Nearby, the West Outwork projects into the northern moat.'
+  }:{
     title:'北側の散策路',
     text:'地図に描いた北側の散策路の起点付近です。今の散策路の出入り口と、城の南にあった大手門は別の場所です。近くには、北の堀に突き出した西出構があります。'
   }
@@ -68,7 +75,7 @@ window.makeFieldGuide=function({map,busy,arrive,announce,prime,stopAudio}){
     if(simulation){
       const option=document.createElement('option')
       option.value=String(index)
-      option.textContent=(index+1)+'　'+p.name
+      option.textContent=(index+1)+(en?' · ':'　')+p.name
       select.append(option)
     }
     const button=document.createElement('button')
@@ -84,8 +91,8 @@ window.makeFieldGuide=function({map,busy,arrive,announce,prime,stopAudio}){
     buttons.push(button)
   }
   const previews=[
-    {id:'stairs',name:'石段入口・赤い鳥居',at:stairs},
-    {id:'north',name:'北側の散策路の起点',at:northStart}
+    {id:'stairs',name:en?'Shrine steps and red torii':'石段入口・赤い鳥居',at:stairs},
+    {id:'north',name:en?'North trailhead':'北側の散策路の起点',at:northStart}
   ]
   if(simulation)for(const [i,p] of previews.entries()){
     const option=document.createElement('option')
@@ -117,16 +124,16 @@ window.makeFieldGuide=function({map,busy,arrive,announce,prime,stopAudio}){
   function configure(){
     bar.hidden=!mode
     el('walk-open').hidden=!!mode
-    write(el('walk-mode'),mode==='sim'?'GPSシミュレーション':'現地ガイド')
+    write(el('walk-mode'),mode==='sim'?(en?'GPS demo':'GPSシミュレーション'):(en?'On-site guide':'現地ガイド'))
     el('walk-next').hidden=mode!=='sim'||picking
     el('walk-next').disabled=!!course&&paused
     el('walk-center').hidden=!mode
     siteView?.configure(!!mode,paused)
     pause.hidden=picking
-    pause.setAttribute('aria-label',paused?'再開':'一時停止')
+    pause.setAttribute('aria-label',paused?(en?'Resume':'再開'):(en?'Pause':'一時停止'))
     pause.setAttribute('aria-pressed',String(paused))
     pause.innerHTML=icon(paused?'play':'pause')
-    el('walk-end').title='現地ガイドを終了'
+    el('walk-end').title=en?'End on-site guide':'現地ガイドを終了'
   }
   function chooseAccuracy(value){
     draft=value
@@ -140,10 +147,16 @@ window.makeFieldGuide=function({map,busy,arrive,announce,prime,stopAudio}){
     const note=el('walk-route-note')
     note.hidden=!route
     if(route){
-      const description=route.id==='stairs'?
-        '赤い鳥居から249段の急な石段を上り、本丸を経て乾門まで進みます。':
-        '西出構付近から散策路をたどります。'
-      write(note,description+'道筋と見学位置は推定で、現地未確認です。')
+      const steps=route.id==='stairs'
+      if(en){
+        const description=steps?
+          'The route climbs 249 steep steps from the red torii, then passes through the Main Bailey to the Northwest Gate.':
+          'The route starts near the West Outwork.'
+        write(note,description+' The route and stops are estimates and have not been verified on site.')
+      }else{
+        const description=steps?'赤い鳥居から249段の急な石段を上り、本丸を経て乾門まで進みます。':'西出構付近から散策路をたどります。'
+        write(note,description+'道筋と見学位置は推定で、現地未確認です。')
+      }
     }
     el('walk-pick').hidden=!!route
     offsetSelect.disabled=+select.value<0
@@ -152,8 +165,12 @@ window.makeFieldGuide=function({map,busy,arrive,announce,prime,stopAudio}){
     el('walk-chain-label').hidden=chain.disabled
     el('walk-choice-hint').hidden=!chain.disabled
     const preview=previews[-2-select.value]
-    write(el('walk-choice-hint'),preview?'入口の推定位置で立ち止まって試します。':'「ここで聞く」で近くの見どころを選べます。')
-    write(el('walk-start-text'),same?'設定を反映して続ける':mode==='sim'?'この設定で試す':'シミュレーション開始')
+    write(el('walk-choice-hint'),en?
+      (preview?'Try standing at the estimated entrance location.':'Choose a nearby stop to hear its story.'):
+      (preview?'入口の推定位置で立ち止まって試します。':'「ここで聞く」で近くの見どころを選べます。'))
+    write(el('walk-start-text'),en?
+      (same?'Apply and continue':mode==='sim'?'Try these settings':'Start simulation'):
+      (same?'設定を反映して続ける':mode==='sim'?'この設定で試す':'シミュレーション開始'))
   }
   function simulationSettings(){
     const placed=mode==='sim'&&!course&&!picking&&target===-1&&!!fix
@@ -161,7 +178,7 @@ window.makeFieldGuide=function({map,busy,arrive,announce,prime,stopAudio}){
     if(placed&&!placedOption){
       placedOption=document.createElement('option')
       placedOption.value='-1'
-      placedOption.textContent='地図で指定した位置'
+      placedOption.textContent=en?'Point chosen on map':'地図で指定した位置'
       select.append(placedOption)
     }
     if(placedOption)placedOption.disabled=placedOption.hidden=!placed
@@ -174,7 +191,7 @@ window.makeFieldGuide=function({map,busy,arrive,announce,prime,stopAudio}){
   }
   function settings(){
     if(simulation)simulationSettings()
-    write(el('walk-live'),mode==='live'?'現在地を再取得':'現在地を使って開始')
+    write(el('walk-live'),mode==='live'?(en?'Refresh my location':'現在地を再取得'):(en?'Start with my location':'現在地を使って開始'))
     quietSince=null
     detector.clear()
     modal.showModal()
@@ -252,14 +269,17 @@ window.makeFieldGuide=function({map,busy,arrive,announce,prime,stopAudio}){
     if(!mode||paused||picking||document.hidden||modal.open||trails.open){lastTime=now;return}
     if(mode==='sim')advance(now)
     lastTime=now
-    if(!fix){message(problem||'現在地を取得中…',!!problem);return}
+    if(!fix){message(problem||(en?'Locating you…':'現在地を取得中…'),!!problem);return}
     if(course&&(leg||target<0)){
       offer()
       show(fix)
-      if(leg)return message(target<0?'起点に戻っています':points[target].name+'へ移動中')
+      if(leg){
+        if(target<0)return message(en?'Returning to start':'起点に戻っています')
+        return message(en?'To '+points[target].name:points[target].name+'へ移動中')
+      }
       el('walk-next').disabled=true
       autoWalk=false
-      return message(course.name+'を終えました')
+      return message(en?course.name+' complete':course.name+'を終えました')
     }
     const occupied=busy()
     const r=detector.update(fix,now,occupied)
@@ -272,7 +292,10 @@ window.makeFieldGuide=function({map,busy,arrive,announce,prime,stopAudio}){
       stop()
       away.showModal()
       accessMap.hidden=navigator.onLine===false
-      if(!accessMap.hidden)accessMap.src='https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d10800!2d138.4252401!3d35.7351507!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x601c0c937297e0dd:0xd4f4526602f18b78!2z5paw5bqc5Z-O6Leh!5e0!3m2!1sja!2sjp!4v1586254199590!5m2!1sja!2sjp'
+      if(!accessMap.hidden){
+        const castleMap='https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d10800!2d138.4252401!3d35.7351507!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x601c0c937297e0dd:0xd4f4526602f18b78!2z5paw5bqc5Z-O6Leh!5e0!3m2!1sja!2sjp!4v1586254199590!5m2!1sja!2sjp'
+        accessMap.src=en?castleMap.replaceAll('!1sja!','!1sen!'):castleMap
+      }
       return
     }
     show(stale||outside?null:fix)
@@ -283,28 +306,29 @@ window.makeFieldGuide=function({map,busy,arrive,announce,prime,stopAudio}){
       centerOnFix=false
     }
     if(r.state!=='visited'||occupied||leg)quietSince=null
-    if(stale)return message('位置情報の更新待ち',true)
-    if(outside)return message('現在地を確認中…')
-    if(r.state==='poor')return message('精度不足で案内を保留中',true)
-    if(leg&&(r.index!==target||r.state!=='dwell'))return message(points[target].name+'の周辺を再現中')
-    if(r.state==='ambiguous')return message('聞きたい場所を選べます')
+    if(stale)return message(en?'Waiting for GPS':'位置情報の更新待ち',true)
+    if(outside)return message(en?'Checking location…':'現在地を確認中…')
+    if(r.state==='poor')return message(en?'Waiting for better GPS':'精度不足で案内を保留中',true)
+    if(leg&&(r.index!==target||r.state!=='dwell'))return message(en?'To '+points[target].name:points[target].name+'の周辺を再現中')
+    if(r.state==='ambiguous')return message(en?'Choose a nearby stop':'聞きたい場所を選べます')
     if(r.state==='far'){
-      if(mode==='sim'&&!course&&target>=0)return message(points[target].name+'から'+offset+' m（仮）')
-      return message(nearby.length?'近くの見どころを選べます':'地図の番号から聞けます')
+      if(mode==='sim'&&!course&&target>=0)return message(en?offset+' m from '+points[target].name:points[target].name+'から'+offset+' m（仮）')
+      if(nearby.length)return message(en?'Choose a nearby stop':'近くの見どころを選べます')
+      return message(en?'Tap a map number':'地図の番号から聞けます')
     }
-    if(r.state==='dwell')return message(name+'　案内まで '+r.seconds+'秒')
-    if(r.state==='busy')return message(name+'　案内のタイミングを待っています')
+    if(r.state==='dwell')return message(en?name+' in '+r.seconds+' s':name+'　案内まで '+r.seconds+'秒')
+    if(r.state==='busy')return message(en?name+' · Waiting':name+'　案内のタイミングを待っています')
     if(r.state==='arrive'){
-      message(name+'の案内')
+      message(en?name:name+'の案内')
       if(r.index===gate)announce(entrance)
       else arrive(r.index,info)
       return
     }
-    message(name+' 付近')
+    message(en?'Near '+name:name+' 付近')
     if(course&&stage===course.legs.length-1){
       el('walk-next').disabled=true
       autoWalk=false
-      return message(points[target].name+'に着きました')
+      return message(en?'At '+points[target].name:points[target].name+'に着きました')
     }
     if(mode==='sim'&&autoWalk&&!occupied&&!leg&&target===r.index){
       const next=course?course.legs[stage+1]?.index:order[order.indexOf(target)+1]
@@ -312,7 +336,7 @@ window.makeFieldGuide=function({map,busy,arrive,announce,prime,stopAudio}){
       if(quietSince===null)quietSince=now
       const remaining=5-Math.floor((now-quietSince)/1000)
       if(remaining<=0)nextStop()
-      else message((points[next]?.name||'起点')+'へ　あと '+remaining+'秒')
+      else message(en?(points[next]?.name||'Start')+' in '+remaining+' s':(points[next]?.name||'起点')+'へ　あと '+remaining+'秒')
     }
   }
   function run(){
@@ -393,7 +417,7 @@ window.makeFieldGuide=function({map,busy,arrive,announce,prime,stopAudio}){
   }
   function place(point){
     if(!point){
-      message('地形の上をタップしてください',true)
+      message(en?'Tap the terrain':'地形の上をタップしてください',true)
       map.pickLocation(place)
       return
     }
@@ -408,7 +432,7 @@ window.makeFieldGuide=function({map,busy,arrive,announce,prime,stopAudio}){
     target=-1;leg=fix=null
     show(null)
     configure()
-    message('地形か番号をタップして指定')
+    message(en?'Tap terrain or a number':'地形か番号をタップして指定')
     map.pickLocation(place)
   }
   function live(){
@@ -427,8 +451,9 @@ window.makeFieldGuide=function({map,busy,arrive,announce,prime,stopAudio}){
     function onError(error){
       if(generation!==version)return
       fix=null;show(null);detector.clear();offer()
-      problem=error.code===1?'位置情報の許可が必要です':
-        error.code===2?'現在地を取得できません':'現在地を再取得中…'
+      problem=en?
+        (error.code===1?'Allow location access':error.code===2?'Location unavailable':'Locating you again…'):
+        (error.code===1?'位置情報の許可が必要です':error.code===2?'現在地を取得できません':'現在地を再取得中…')
       message(problem,true)
       if(error.code===1){halt();paused=true;configure()}
     }
@@ -441,7 +466,7 @@ window.makeFieldGuide=function({map,busy,arrive,announce,prime,stopAudio}){
       else navigator.geolocation.clearWatch(id)
     }catch{
       halt();paused=true;configure()
-      message('この環境では位置情報を使えません',true)
+      message(en?'Location unavailable on this device':'この環境では位置情報を使えません',true)
     }
   }
   el('walk-live').onclick=live
@@ -453,7 +478,7 @@ window.makeFieldGuide=function({map,busy,arrive,announce,prime,stopAudio}){
     paused=true
     if(mode==='live'){fix=null;show(null)}
     configure()
-    message('一時停止中')
+    message(en?'Paused':'一時停止中')
   }
   pause.onclick=()=>{
     if(!paused)suspend()
@@ -483,15 +508,17 @@ window.makeFieldGuide=function({map,busy,arrive,announce,prime,stopAudio}){
     stop,
     here(){
       if(!mode)return null
-      if(paused||picking||document.hidden||!fix)return {text:'現在地を確認できません。現地ガイドの測位状況をご確認ください。'}
+      if(paused||picking||document.hidden||!fix)return {text:en?'I can’t locate you yet. Check the GPS status in the on-site guide.':'現在地を確認できません。現地ガイドの測位状況をご確認ください。'}
       const result=detector.locate(fix,Date.now())
       if(result.error){
-        if(result.error==='far')return {text:'この付近には登録された見どころがありません。地図の番号を指定して聞けます。'}
-        return {text:'今は位置を絞り込めません。測位が安定してから、もう一度聞いてみてください。'}
+        if(result.error==='far')return {text:en?'There are no guide stops nearby. Try asking about a number on the map.':'この付近には登録された見どころがありません。地図の番号を指定して聞けます。'}
+        return {text:en?'I can’t pinpoint your location. Please ask again when the GPS signal improves.':'今は位置を絞り込めません。測位が安定してから、もう一度聞いてみてください。'}
       }
-      const name=i=>i===gate?entrance.title:(i+1)+'番の'+points[i].name
-      if(result.choices)return {text:result.choices.map(name).join('と')+'が近くにあります。どちらを聞きますか？'}
-      if(result.near!=null)return {text:'近くに'+name(result.near)+'があります。今いる場所までは特定できません。'}
+      const name=i=>i===gate?entrance.title:en?'stop '+(i+1)+', '+points[i].name:(i+1)+'番の'+points[i].name
+      if(result.choices)return {text:en?'You’re near '+result.choices.map(name).join(' and ')+'. Which one would you like to hear about?':
+        result.choices.map(name).join('と')+'が近くにあります。どちらを聞きますか？'}
+      if(result.near!=null)return {text:en?'You’re near '+name(result.near)+'. I can’t tell exactly where you are.':
+        '近くに'+name(result.near)+'があります。今いる場所までは特定できません。'}
       detector.mark(result.index)
       return brief(result.index)||result
     },

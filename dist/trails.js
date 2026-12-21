@@ -3,6 +3,7 @@
 // museum walk (2016, entries 521–523). Not field-verified GPS tracks.
 // The road east of the start leaves the model. Do not join it across the moat.
 window.shinpuTrails=(()=>{
+  const en=window.guideLang==='en'
   const inui=[128,425]
   const north=[
     [323,588],[311,586],[306,584],[301,578],[296,572],[290,568],
@@ -107,29 +108,32 @@ window.shinpuTrails=(()=>{
     }
     if(start<path.length-1)legs.push(leg(path.slice(start),0))
     const metres=legs.reduce((s,p)=>s+p.length,0)
-    return {id,name,badge,path,legs,metres,label:'約'+(metres/1000).toFixed(1)+' km'}
+    return {id,name,badge,path,legs,metres,label:(en?'≈ ':'約')+(metres/1000).toFixed(1)+' km'}
   }
   const summit=shortcut.slice(shortcut.findIndex(([x,n])=>x===393&&n===299))
   const descent=[...shortcut].reverse()
-  const loop=build('loop','城内一周','一周',[north,belt,gate,ascent,summit,descent,[...north].reverse()],
+  const loop=build('loop',en?'Castle loop':'城内一周',en?'Loop':'一周',[north,belt,gate,ascent,summit,descent,[...north].reverse()],
     [9,10,7,14,8,5,4,13,3,1,2,15])
-  const short=build('short','本丸への近道','近道',[north,shortcut],[9,10,7,15,2,1])
+  const short=build('short',en?'Shortcut to Main Bailey':'本丸への近道',en?'Short':'近道',[north,shortcut],[9,10,7,15,2,1])
   const toInui=north.slice(north.indexOf(inui)).reverse()
-  const stairs=build('stairs','藤武神社の石段から','石段',[approach,descent,toInui],[11,1,2,15,7,10])
+  const stairs=build('stairs',en?'Fujitake Shrine steps':'藤武神社の石段から',en?'Steps':'石段',[approach,descent,toInui],[11,1,2,15,7,10])
   const courses=[loop,short,stairs]
   return {areas,loop,short,stairs,courses,get:id=>courses.find(c=>c.id===id)??null}
 })()
 
 window.makeTrailPicker=function(map,selected,onChange){
+  const en=window.guideLang==='en'
   const el=id=>document.getElementById('trail-'+id)
   const dialog=document.getElementById('trails')
   const {courses}=shinpuTrails
   let visible=null
   function display(course,fit=false){
     visible=course
-    const label=course?course.badge+'・参考':'散策路'
+    const label=course?course.badge+(en?' · est.':'・参考'):(en?'Trails':'散策路')
     el('open').toggleAttribute('data-active',!!course)
-    el('open').setAttribute('aria-label',course?course.name+'（現地未確認）を変更':'散策路を選ぶ')
+    el('open').setAttribute('aria-label',en?
+      (course?'Change trail, '+course.name+' (unverified)':'Choose a trail'):
+      (course?course.name+'（現地未確認）を変更':'散策路を選ぶ'))
     el('label').textContent=label
     for(const item of courses)el(item.id).setAttribute('aria-pressed',String(course===item))
     el('clear').hidden=!course

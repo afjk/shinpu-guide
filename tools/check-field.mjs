@@ -591,7 +591,7 @@ for(const [name,stops,finish] of [
 ]){
   const v=visit('?gps=sim&route='+name)
   const course=v.courses[name]
-  assert(html.includes('<option value="'+name+'">'))
+  assert.match(html,new RegExp('<option value="'+name+'"[^>]*>'))
   assert.equal(v.el('walk-course').value,name)
   assert(v.el('walk-auto').checked&&v.el('walk-pin-fields').hidden)
   assert(!v.el('walk-route-note').hidden)

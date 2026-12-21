@@ -5,7 +5,7 @@ node tools/search-index.mjs
 for check in check.cjs check-pins.cjs check-geo.mjs check-arrival.mjs check-field.mjs check-pages.mjs check-visit.mjs check-numbered.mjs \
   check-adaptive.mjs check-conversation-app.mjs check-microphone.mjs check-continuous.mjs \
   check-site-view.mjs check-feedback.mjs check-playback.mjs check-tts.mjs check-search-state.mjs check-search.mjs \
-  check-rewrite.mjs check-qwen-stream.mjs; do
+  check-rewrite.mjs check-qwen-stream.mjs check-en-conversation.mjs check-en-speech.mjs check-en-app.mjs; do
   echo "Running $check"
   node "tools/$check"
 done

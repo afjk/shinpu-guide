@@ -2,6 +2,7 @@
 // The small incident windows survive eviction from the rolling trace.
 window.makeAudioLog=function(snapshot){
   if(new URLSearchParams(location.search).get('feedback')!=='1')return
+  const en=window.guideLang==='en'
   const el=id=>document.getElementById(id)
   const key='shinpu.feedback.v1',limit=240,maxMarks=4
   const dialog=el('audio-report'),box=el('report-json'),status=el('report-status')
@@ -30,8 +31,8 @@ window.makeAudioLog=function(snapshot){
   }catch{}
   const json=spaces=>JSON.stringify({version:1,incidents,recent},null,spaces)
   function update(){
-    el('feedback-state').textContent=(persistent?'フィードバック':'一時記録')+
-      (incidents.length?' · '+incidents.length+'件':'')
+    const label=en?(persistent?'Feedback':'Temporary'):(persistent?'フィードバック':'一時記録')
+    el('feedback-state').textContent=label+(incidents.length?' · '+incidents.length+(en?'':'件'):'')
   }
   function trace(event,data={}){
     const row=record(event,data)
@@ -50,7 +51,10 @@ window.makeAudioLog=function(snapshot){
     }
   }
   function refresh(){
-    el('report-summary').textContent='無音の記録 '+incidents.length+'件（最新4件）。'+
+    el('report-summary').textContent=en?
+      'Silent playback reports (last four) · '+incidents.length+'. '+
+      (persistent?'Save before closing this tab.':'Temporary log. Save before reloading or closing this tab.'):
+      '無音の記録 '+incidents.length+'件（最新4件）。'+
       (persistent?'このタブを閉じる前に保存してください。':'一時記録中です。再読み込みやタブを閉じる前に保存してください。')
     box.value=json(2)
     status.textContent=''
@@ -58,16 +62,16 @@ window.makeAudioLog=function(snapshot){
   el('mark-silent').onclick=()=>{
     trace('silent',snapshot())
     update()
-    el('mark-silent').textContent='記録しました'
+    el('mark-silent').textContent=en?'Logged':'記録しました'
     clearTimeout(feedbackTimer)
-    feedbackTimer=setTimeout(()=>{el('mark-silent').textContent='無音を記録'},1600)
+    feedbackTimer=setTimeout(()=>{el('mark-silent').textContent=en?'No sound':'無音を記録'},1600)
   }
   let feedbackTimer
   el('open-report').onclick=()=>{refresh();dialog.showModal()}
   el('close-report').onclick=()=>dialog.close()
   el('report-copy').onclick=async()=>{
-    try{await navigator.clipboard.writeText(box.value);status.textContent='コピーしました。'}
-    catch{box.focus();box.select();status.textContent='選択したログを手動でコピーしてください。'}
+    try{await navigator.clipboard.writeText(box.value);status.textContent=en?'Copied.':'コピーしました。'}
+    catch{box.focus();box.select();status.textContent=en?'Copy the selected log manually.':'選択したログを手動でコピーしてください。'}
   }
   el('report-save').onclick=()=>{
     const a=document.createElement('a')
@@ -78,11 +82,11 @@ window.makeAudioLog=function(snapshot){
     setTimeout(()=>URL.revokeObjectURL(a.href),60000)
   }
   el('report-clear').onclick=()=>{
-    if(!confirm('このタブの音声ログと無音の記録を消去しますか？'))return
+    if(!confirm(en?'Delete the audio log and silent playback reports for this tab?':'このタブの音声ログと無音の記録を消去しますか？'))return
     recent=[];incidents=[]
     try{sessionStorage.removeItem(key)}catch{persistent=false}
     update();refresh()
-    status.textContent='消去しました。'
+    status.textContent=en?'Deleted.':'消去しました。'
   }
   el('feedback').hidden=false
   trace('open',{hidden:document.hidden})

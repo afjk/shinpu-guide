@@ -25,14 +25,14 @@ window.guideView=(()=>{
   ]
   const follows={
     1:[/西側|平らな場所/,upper],
-    2:[/七里岩|崖/,shot(390,.62,-.69,[278,338])],
+    2:[/七里岩|崖|Shichiriiwa|Cliffs/,shot(390,.62,-.69,[278,338])],
     3:[/東三の丸|形の違い/,thirds],
-    4:[/半円|丸い土|盛り上がり/,entrance],
-    5:[/外側|曲がった溝/,moat],
-    7:[/裏口|七里岩|崖/,shot(242,.75,-.22,[176,422])],
-    8:[/西側|もう一つ/,north],
-    9:[/東の出構|東出構/,north],
-    13:[/西三の丸|真上/,thirds],
+    4:[/半円|丸い土|盛り上がり|rounded mound/,entrance],
+    5:[/外側|曲がった溝|outside of the curve/,moat],
+    7:[/裏口|七里岩|崖|Shichiriiwa|Cliffs/,shot(242,.75,-.22,[176,422])],
+    8:[/西側|もう一つ|one to the east/,north],
+    9:[/東の出構|東出構|East Outwork/,north],
+    13:[/西三の丸|真上|West Third Bailey/,thirds],
     14:[/二つ|二か所/,north]
   }
   return answer=>{
@@ -41,7 +41,8 @@ window.guideView=(()=>{
     const card=p&&['intro','look','why','detail'].find(k=>p[k]===source)
     const both=(a,b)=>pair?.includes(a-1)&&pair.includes(b-1)
     if(answer.section||both(5,6)&&view==='side'||pin===6&&card==='detail'&&!pair){
-      return {pair:pair||[5,4],first:{section:true,comparePins:!!pair}}
+      // A recorded moat depth and a difference between DEM pins use distinct reference points.
+      return {pair:pair||[5,4],first:{section:true,comparePins:answer.comparePins??!!pair}}
     }
     if(pair){
       if(both(5,6))return {first:moat}
