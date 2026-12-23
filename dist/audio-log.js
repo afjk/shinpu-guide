@@ -6,7 +6,7 @@ window.makeAudioLog=function(snapshot){
   const el=id=>document.getElementById(id)
   const key='shinpu.feedback.v1',limit=240,maxMarks=4
   const dialog=el('audio-report'),box=el('report-json'),status=el('report-status')
-  const events=new Set(('open visible hidden pagehide silent recover sound mic-request mic-ready mic-listen mic-decode mic-pause mic-end mic-error '+
+  const events=new Set(('open visible hidden pagehide silent recover sound mic-route mic-released mic-request mic-ready mic-listen mic-decode mic-pause mic-end mic-error '+
     'tts-boot tts-ready tts-failed tts-error pcm pcm-invalid pcm-silent ctx-state ctx-error play scheduled clock-advanced clock-stalled clock-timeout ended-missing ended manual manual-play manual-error manual-ended fallback fallback-play fallback-error fallback-ended stop reset').split(' '))
   const fields=new Set('id chunks nodes clockMs untilMs playerMs samples peak elapsedMs ready continuous manual fallback complete hidden mic auto'.split(' '))
   const states=new Set('none running suspended closed interrupted'.split(' '))

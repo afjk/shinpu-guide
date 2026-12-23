@@ -1,6 +1,6 @@
 // Web Audio streams the sentences produced in a local Worker. A blocked AudioContext
 // can still play the same PCM using the built-in player after a second tap.
-window.makeNarration=function({player,status,timing,continuous=()=>false,trace=()=>{},english=false}) {
+window.makeNarration=function({player,status,timing,continuous=()=>false,mediaPlayback=()=>false,trace=()=>{},english=false}) {
   const readyLabel=english?'Kitten TTS · On device':'端末内で音声合成'
   const failedLabel=english?'English speech unavailable':'音声合成を準備できませんでした'
   let engine=null,ready=false,context=null,active=null,sequence=0,initTimer
@@ -130,7 +130,7 @@ window.makeNarration=function({player,status,timing,continuous=()=>false,trace=(
       window.speechSynthesis?.cancel()
       label(ready?readyLabel:failedLabel)
     }
-    audioSession(continuous()?'play-and-record':'auto')
+    audioSession(continuous()?(mediaPlayback()?'playback':'play-and-record'):'auto')
   }
   function fallback(job){
     if(active!==job||job.fallback)return
@@ -343,7 +343,7 @@ window.makeNarration=function({player,status,timing,continuous=()=>false,trace=(
   function play(options){
     stop()
     const job=active={...options,id:++sequence,start:performance.now(),chunks:[],nodes:new Set(),next:0,until:0}
-    audioSession(continuous()?'play-and-record':'playback')
+    audioSession(continuous()&&!mediaPlayback()?'play-and-record':'playback')
     prime()
     record('play')
     if(!boot(job.voice)){fallback(job);return}

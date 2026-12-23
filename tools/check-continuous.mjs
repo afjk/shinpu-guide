@@ -51,7 +51,7 @@ function stream(){
 }
 const on=(key,f)=>events[key]=f
 const env=vm.createContext({
-  isSecureContext:true,AudioContext,AudioWorkletNode,Worker,performance:{now:()=>now},
+  location:{search:'?audio=legacy'},isSecureContext:true,AudioContext,AudioWorkletNode,Worker,performance:{now:()=>now},
   setTimeout:later,clearTimeout:id=>timers.delete(id),addEventListener:on,
   navigator:{userAgent:'iPhone',audioSession:{type:'auto'},mediaDevices:{
     getUserMedia(opts){
@@ -72,7 +72,7 @@ function begin(){
   const before=calls
   click('conversation')
   assert(el('privacy').open)
-  assert.match(el('voice-copy').textContent,/マイク.*30秒/)
+  assert.match(el('voice-copy').textContent,/案内.*30秒/)
   assert.equal(calls,before)
   click('agree')
   assert.equal(calls,before+1)

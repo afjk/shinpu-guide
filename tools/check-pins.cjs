@@ -5,6 +5,14 @@ for(const file of ['points','guide-views','terrain','trails'])require(path.resol
 const W=393,H=360,frames=new Map(),selected=[]
 const seasons=['spring','summer','autumn','winter']
 let els,frame=0,view,grid,rendered,section,reduced=true
+// Each createMap simulates opening a fresh page. Retire old page timers/frames
+// so a delayed drag-settle render can't overwrite the next map's test snapshot.
+const nativeTimeout=global.setTimeout,nativeClear=global.clearTimeout,mapTimers=new Set()
+global.setTimeout=(fn,ms,...args)=>{
+ const id=nativeTimeout(()=>{mapTimers.delete(id);fn(...args)},ms)
+ mapTimers.add(id);return id
+}
+global.clearTimeout=id=>{mapTimers.delete(id);nativeClear(id)}
 function node(){
  const flags=new Set(),attrs={}
  return {children:[],style:{setProperty(k,v){this[k]=v}},hidden:false,append(b){this.children.push(b)},replaceChildren(...items){this.children=items},
@@ -31,6 +39,8 @@ const controls={
  get '.caption span:first-child'(){return [8,330,get('osm').hidden?225:270,25]}
 }
 function createMap(search='',timestamp=Date.parse('2026-06-01T00:00:00+09:00')){
+ for(const id of mapTimers)clearTimeout(id)
+ frames.clear()
  global.location=new URL('https://example.test/shinpu-guide/'+search)
  els={}
  rendered=null

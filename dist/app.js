@@ -30,7 +30,7 @@ const voiceTest=english?'Welcome to Shinpu Castle. '+window.englishCards['0.intr
 const audioState=()=>({...narration.snapshot(),mic:voiceInput.active,continuous:voiceInput.continuous,auto,hidden:document.hidden})
 const trace=window.makeAudioLog?.(audioState)
 const narration=(english?makeEnglishNarration:makeNarration)({
- player,status:$('engine-status'),continuous:()=>voiceInput.continuous,trace,
+ player,status:$('engine-status'),continuous:()=>voiceInput.continuous,mediaPlayback:()=>voiceInput.mediaPlayback,trace,
  timing(ms,total){
    $('tts-delay').textContent=english?'Started in '+ms+' ms':'再生まで 約'+ms+' ms'
    if(total!=null){
