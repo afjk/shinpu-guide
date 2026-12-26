@@ -32,7 +32,7 @@ window.makeNarration=function({player,status,timing,continuous=()=>false,mediaPl
     label(english?'Loading English speech… 33 MB on first use':'音声合成を準備中…　初回は約11 MB')
     try{
       const worker=engine=english?new Worker('vincent/worker.mjs?v=2',{type:'module'}):
-        new Worker('tts/worker.js?v=23',{type:'module'})
+        new Worker('tts/worker.js?v=24',{type:'module'})
       initTimer=setTimeout(()=>failed(worker),english?90000:45000)
       worker.onerror=worker.onmessageerror=()=>failed(worker)
       worker.onmessage=({data})=>{

@@ -1,0 +1,12 @@
+Meguru-30M Japanese conversational model, author: alfredplpl.
+Upstream: https://huggingface.co/alfredplpl/Meguru-30M/tree/90894a32ae5ab74d409dac4329a35d0581270236
+Upstream model card declares MIT. Upstream training data attribution:
+- ClimbMix-Ja: https://huggingface.co/datasets/KantaHayashiAI/ClimbMix-Ja (ODC-BY).
+- RealPersonaChat: Yamashita et al., PACLIC 2023 and NLP 2024, https://github.com/nu-dialogue/real-persona-chat, CC BY-SA 4.0, dataset revision 28d0b6b3865b29cabc26c230a2db37cdf315e937.
+Derivative: afjk's locally fine-tuned social conversation model, using synthetic hand-authored guide dialogues, no visitor logs. Quantized Q8 transport weights expanded to FP32 on the client. Experimental; not a reliable source of factual or medical information. Existing guide sources handle factual questions. No personal data sent for inference.
+Upstream MIT: https://opensource.org/license/mit (full text in LICENSE.txt)
+Published model assets (SHA-256):
+4c8bd3aa50318b8b4ff62cc7a13234970656970563dbb1cbeeacf84f6854c294  v1/graph.onnx
+c062a542d50e594d3ac5c13de521a740214a9271a878117514a7314e26446e74  v1/packed.bin
+045e98326314cc2a1aef695921c45a2aa63ecf898af54e570903ba66be78f6c9  v1/pack.json
+df690edf37fdf0e26e161b2c745e3e13f7caec33796a10436b162b3a7f56152a  v1/tokenizer.json

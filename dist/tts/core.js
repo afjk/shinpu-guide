@@ -1,5 +1,6 @@
 // Both acoustic and reading models are served locally, checked against the package catalog.
-import { fetchModel } from './lib-0.4.0/js/fetch.js'
+import { fetchModel, resolve } from './lib-0.4.0/js/fetch.js'
+import { sha256 } from '../search/sha256.js'
 import { load as loadReader, runtime as readerRuntime } from './lib-0.4.0/js/yomi.js'
 import { load as loadSpeaker, runtime as speechRuntime } from './lib-0.4.0/js/tts.js'
 import { finished, sentences } from './lib-0.4.0/js/frontend.js'
@@ -33,6 +34,18 @@ const files = [
 ]
 async function asset([name,file]) {
   const url = new URL(file,import.meta.url)
+  // For the private LAN HTTP preview, SubtleCrypto is unavailable. Preserve
+  // verification against the exact pinned SHA-256 and file size instead of
+  // passing unchecked bytes or silently delegating to the OS voice.
+  if(!globalThis.crypto?.subtle&&url.protocol==='http:'&&url.origin===globalThis.location?.origin){
+    const {file:expected}=resolve(name)
+    const res=await fetch(url,{cache:'no-store'})
+    if(!res.ok)throw Error('Speech model HTTP '+res.status)
+    const data=new Uint8Array(await res.arrayBuffer())
+    if(data.length!==expected.size||!expected.sha256||sha256(data)!==expected.sha256)
+      throw Error('Speech model SHA-256 or size mismatch')
+    return data
+  }
   try { return await fetchModel(name,{url}) }
   catch (error) {
     // Private browsing and quota restrictions can make Cache Storage unavailable.

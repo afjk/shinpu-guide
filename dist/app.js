@@ -23,6 +23,8 @@ let active=-1,auto=true,voice=null,lastPlayback=null
 const note=t=>$('note').textContent=t
 const player=$('player'), testButton=$('test-audio')
 const english=window.guideLang==='en'
+const socialEnabled=!english&&typeof location!=='undefined'&&new URLSearchParams(location.search).get('social')!=='0'
+const social=window.makeSocialConversation?.({enabled:socialEnabled,status:note})||{canHandle:()=>false,prepare(){},cancel(){},close(){},busy:false}
 const castleName=english?'Shinpu Castle':'新府城跡'
 const voiceKey=english?'shinpu.en.voice.v3':'shinpu.voice'
 const toneKey=english?'shinpu.en.speed':'shinpu.tone'
@@ -118,6 +120,7 @@ if(!english){
  playback($('alt-listen'),false)
 }
 function silence(){
+ social.cancel()
  rewrite.cancel()
  search.cancel()
  narration.stop()
@@ -290,7 +293,7 @@ function respond(answer,question,speechEnd){
  if(!deferred){if(auto)speak(text,button,speechEnd,cue);else voiceInput.resume()}
 }
 function selectPoint(i){if($('pins').hidden)$('labels').click();respond(talk.select(i))}
-function ask(text,speechEnd,kana){
+function ask(text,speechEnd,kana,skipSocial=false){
  text=text.trim()
  if(!text)return
  const here=s=>/^(?:いま|今)?(?:ここ|此処|この場所|現在地|げんざいち|今いる場所|いまいるばしょ)(?:は|わ|って|のこと|について|を)?(?:どこ|何|なに|なん|どんな場所|どんなところ|何の場所|どのへん|教えて|案内して|説明して)?(?:なの|か|ですか|なんですか|かな|ください|なのかな)?$/.test(
@@ -307,6 +310,20 @@ function ask(text,speechEnd,kana){
      return respond({...answer,text:prefix+answer.text,targeted:true,contextual:true},text,speechEnd)
    }
  }
+ // A social observation is an aside, with no navigation, factual claims,
+ // source rewriting, or changes to the selected guide topic.
+ if(!skipSocial&&social.canHandle(text)){
+   voiceInput.pause();silence()
+   if(auto)narration.prime()
+   social.ask(text).then(result=>{
+     if(result.cancelled)return
+     if(!result.text)return ask(text,speechEnd,kana,true)
+     lastAnswer=result.text
+     announce({title:'会話',text:result.text},text,speechEnd)
+   })
+   return
+ }
+ social.cancel()
  const plan=talk.plan(text,kana)
  if(plan.reply)return respond(plan.reply,text,speechEnd)
  voiceInput.pause();silence()
@@ -331,7 +348,7 @@ const voiceInput=(english?makeEnglishVoiceInput:makeVoiceInput)({
 let fieldVoice=null
 const field=makeFieldGuide({
  map,
- busy:()=>!!(voice||(voiceInput.active&&!voiceInput.canAnnounce)||rewrite.busy||!$('search-progress').hidden||
+ busy:()=>!!(voice||(voiceInput.active&&!voiceInput.canAnnounce)||rewrite.busy||social.busy||!$('search-progress').hidden||
    document.activeElement===$('input')||$('input').value.trim()||
    !$('voice-panel').hidden||document.querySelector('dialog[open]')),
  prime:()=>{if(auto)narration.prime()},
@@ -352,10 +369,11 @@ const field=makeFieldGuide({
 $('input').addEventListener('focus',()=>{if(voiceInput.continuous){stopListening();silence()}})
 document.addEventListener('visibilitychange',()=>{
  trace?.(document.hidden?'hidden':'visible',audioState())
- if(document.hidden){stopListening();silence()}
+ if(document.hidden){stopListening();silence();social.close()}
+ else social.prepare()
 })
 
-window.addEventListener('pagehide',()=>{trace?.('pagehide',audioState());stopListening();silence();rewrite.close()})
+window.addEventListener('pagehide',()=>{trace?.('pagehide',audioState());stopListening();silence();rewrite.close();social.close()})
 
 // Opening a shared stop or changing languages never starts audio by itself.
 if(window.guideLang){
@@ -366,3 +384,7 @@ if(window.guideLang){
    auto=true
  }
 }
+
+// Start background loading as soon as the guide scripts have initialized.
+window.addEventListener('pageshow',()=>social.prepare())
+social.prepare()
